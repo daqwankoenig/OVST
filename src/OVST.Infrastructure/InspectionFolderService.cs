@@ -5,8 +5,7 @@ using OVST.Domain;
 namespace OVST.Infrastructure;
 
 /// <summary>
-/// Inspection folders live at {root}/Sites/{site folder}/{yyyy-MM-dd}. (Assumption: the date folder format is
-/// ISO; the spec only requires that the folder stays in sync with the Inspection Date.)
+/// Inspection folders live at {root}/Sites/{site folder}/{yyyy-MM-dd}. (P27: folder format is YYYY-MM-DD.)
 /// Changing an Inspection Date (P2) renames that folder and updates the row. It uses the same recoverable
 /// pattern as <see cref="SiteFolderService"/>: journal first, move the folder, then update the row and complete
 /// the journal in one transaction. Recover() finishes interrupted changes.
@@ -16,7 +15,7 @@ public sealed class InspectionFolderService(OvstDatabase db, string dataRoot, Ac
     private const string Kind = "ChangeInspectionDate";
     private const string DateFormat = "yyyy-MM-dd";
 
-    private sealed record DatePayload(string InspectionId, string SiteFolder, string FromDate, string ToDate);
+    private sealed record DatePayload(string InspectionId, string SiteFolder, string FromDate, string ToDate, string? NewStatus = null);
     private sealed record InspectionInfo(InspectionStatus Status, DateOnly Date, string SiteId, string SiteFolder);
 
     private string DirPath(string siteFolder, string date) => Path.Combine(dataRoot, "Sites", siteFolder, date);
@@ -39,15 +38,15 @@ public sealed class InspectionFolderService(OvstDatabase db, string dataRoot, Ac
     {
         var info = ReadInspection(inspectionId);
 
-        // Closed Inspections cannot be edited. The returned status is deliberately ignored: whether a date change
-        // on a Completed Inspection reopens it is a Product Decision Needed (not invented here).
-        _ = InspectionLifecycle.ApplyMeaningfulEdit(info.Status);
+        // Closed Inspections cannot be edited (P3, P26). A date change is a meaningful edit (P26): Completed
+        // returns to In Progress.
+        var newStatus = InspectionLifecycle.ApplyMeaningfulEdit(info.Status);
 
-        if (info.Date == newDate) return;
+        if (info.Date == newDate) return; // nothing changes, so nothing is edited
         if (DateInUse(info.SiteId, newDate, inspectionId)) throw new DuplicateInspectionException(); // P1/P2
 
         var payload = new DatePayload(inspectionId.ToString(), info.SiteFolder,
-            info.Date.ToString(DateFormat), newDate.ToString(DateFormat));
+            info.Date.ToString(DateFormat), newDate.ToString(DateFormat), newStatus.ToString());
         if (!Directory.Exists(DirPath(payload.SiteFolder, payload.FromDate)))
             throw new InvalidOperationException("The Inspection's folder is missing.");
         if (Directory.Exists(DirPath(payload.SiteFolder, payload.ToDate)))
@@ -122,6 +121,8 @@ public sealed class InspectionFolderService(OvstDatabase db, string dataRoot, Ac
         using var c = db.Open();
         using var tx = c.BeginTransaction();
         Exec(c, tx, "UPDATE inspections SET inspection_date=$d WHERE id=$i", ("$d", p.ToDate), ("$i", p.InspectionId));
+        if (p.NewStatus is not null)
+            Exec(c, tx, "UPDATE inspections SET status=$s WHERE id=$i", ("$s", p.NewStatus), ("$i", p.InspectionId));
         Exec(c, tx, "UPDATE operation_journal SET state='Done' WHERE id=$i", ("$i", opId));
         tx.Commit();
     }

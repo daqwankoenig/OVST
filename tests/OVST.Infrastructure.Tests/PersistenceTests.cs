@@ -13,7 +13,7 @@ public class PersistenceTests
         using var t = new TempDb();
         t.Db.Migrate();
         t.Db.Migrate();
-        Assert.Equal(3, t.Db.SchemaVersion());
+        Assert.Equal(4, t.Db.SchemaVersion());
     }
 
     [Fact] public void SecondInspectionSameDate_Rejected_P1()

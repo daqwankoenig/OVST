@@ -51,5 +51,7 @@ internal static class Migrations
         "ALTER TABLE sites ADD COLUMN folder_name TEXT;",
         // v3 (P22): Site Names are unique, case-insensitively. Backstop for the app-level check.
         "CREATE UNIQUE INDEX ux_sites_name_nocase ON sites(name COLLATE NOCASE);",
+        // v4: file name of the stored original inside the Inspection's Photos folder (path is derived, never stored)
+        "ALTER TABLE photos ADD COLUMN stored_name TEXT;",
     ];
 }

@@ -154,4 +154,49 @@ public class InspectionFolderServiceTests
         Assert.True(Directory.Exists(f.Dir("Chapel", D2)));
         Assert.Equal(D2, svc.GetDate(i));
     }
+
+    [Fact] public void ChangeDate_OnCompleted_ReopensToInProgress_P26()
+    {
+        using var f = new Fixture();
+        var site = f.Sites().CreateSite("Church", "x");
+        var svc = f.Insp();
+        var i = svc.CreateInspection(site, D1);
+        var store = new InspectionStore(f.Db);
+        store.MarkCompleted(i, D1);
+
+        svc.ChangeInspectionDate(i, D2);
+
+        Assert.Equal(InspectionStatus.InProgress, store.GetStatus(i));
+        Assert.Equal(D2, svc.GetDate(i));
+        Assert.True(Directory.Exists(f.Dir("Church", D2)));
+    }
+
+    [Fact] public void ChangeDate_ToSameDate_OnCompleted_IsNotAnEdit_P26()
+    {
+        using var f = new Fixture();
+        var site = f.Sites().CreateSite("Church", "x");
+        var svc = f.Insp();
+        var i = svc.CreateInspection(site, D1);
+        var store = new InspectionStore(f.Db);
+        store.MarkCompleted(i, D1);
+
+        svc.ChangeInspectionDate(i, D1);
+        Assert.Equal(InspectionStatus.Completed, store.GetStatus(i));
+    }
+
+    [Fact] public void CrashAfterMove_OnCompleted_RecoveryAlsoReopens_P26()
+    {
+        using var f = new Fixture();
+        var site = f.Sites().CreateSite("Church", "x");
+        var i = f.Insp().CreateInspection(site, D1);
+        var store = new InspectionStore(f.Db);
+        store.MarkCompleted(i, D1);
+        Assert.Throws<SimulatedCrashException>(() =>
+            f.Insp(Fixture.CrashAt("AfterMove")).ChangeInspectionDate(i, D2));
+        Assert.Equal(InspectionStatus.Completed, store.GetStatus(i)); // not yet recovered
+
+        Assert.Single(f.Insp().Recover());
+        Assert.Equal(InspectionStatus.InProgress, store.GetStatus(i));
+        Assert.Equal(D2, f.Insp().GetDate(i));
+    }
 }
