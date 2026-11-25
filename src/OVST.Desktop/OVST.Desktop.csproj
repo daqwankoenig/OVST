@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Placeholder library. Becomes the Avalonia app in the photo spike. -->
+  <ItemGroup>
+    <ProjectReference Include="..\OVST.Application\OVST.Application.csproj" />
+    <ProjectReference Include="..\OVST.Infrastructure\OVST.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

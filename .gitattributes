@@ -1,0 +1,7 @@
+* text=auto
+*.cs text diff=csharp
+*.csproj text
+*.slnx text
+*.md text
+*.png binary
+*.ico binary

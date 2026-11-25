@@ -1,0 +1,90 @@
+# ---- Build output ----
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+artifacts/
+TestResults/
+*.log
+*.nupkg
+*.snupkg
+
+# ---- Installer / release output (built by the release pipeline, published via GitHub Releases) ----
+Releases/
+releases/
+*Setup.exe
+*.msi
+*.msix
+*.msixbundle
+
+# ---- IDE and machine-specific files ----
+.vs/
+.idea/
+*.user
+*.suo
+*.rsuser
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# ---- Secrets and signing credentials (NEVER commit) ----
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+*.cer
+.env
+.env.*
+secrets.json
+appsettings.*.local.json
+*.publishsettings
+
+# ---- Inspection data and local databases ----
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.ovstbackup
+/OVST-Data/
+/Data/
+
+# ---- Photos (real inspection photos must never be committed) ----
+# Photos are ignored everywhere by default. UI assets go under an Assets folder (exception below);
+# PNG/SVG icons are not ignored.
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.heic
+*.dng
+*.tif
+*.tiff
+!**/Assets/**/*.jpg
+!**/Assets/**/*.jpeg
+/TestData/
+/test-photos/
+/samples/
+
+# ---- Machine-learning models and datasets ----
+# Ignored by default because weights/datasets may have licenses that forbid redistribution.
+# A model is added only after its license and provenance are recorded in docs/DEPENDENCIES.md,
+# and then with an explicit `git add -f` and a note in the commit message.
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.h5
+*.tflite
+/datasets/
+/training-data/
+/models-unverified/
+
+# ---- OS files ----
+Thumbs.db
+desktop.ini
+.DS_Store

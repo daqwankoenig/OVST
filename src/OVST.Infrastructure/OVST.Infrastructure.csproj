@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\OVST.Domain\OVST.Domain.csproj" />
+    <ProjectReference Include="..\OVST.Application\OVST.Application.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+    <PackageReference Include="SQLitePCLRaw.config.e_sqlite3" />
+    <PackageReference Include="SourceGear.sqlite3" />
+  </ItemGroup>
+</Project>

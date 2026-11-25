@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OVST.Domain/OVST.Domain.csproj" />
+    <Project Path="src/OVST.Application/OVST.Application.csproj" />
+    <Project Path="src/OVST.Infrastructure/OVST.Infrastructure.csproj" />
+    <Project Path="src/OVST.AutomatedReview/OVST.AutomatedReview.csproj" />
+    <Project Path="src/OVST.Reporting/OVST.Reporting.csproj" />
+    <Project Path="src/OVST.Desktop/OVST.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OVST.Domain.Tests/OVST.Domain.Tests.csproj" />
+    <Project Path="tests/OVST.Infrastructure.Tests/OVST.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>
