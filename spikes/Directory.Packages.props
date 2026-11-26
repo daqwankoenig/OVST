@@ -1,0 +1,7 @@
+<Project>
+  <!-- Spikes are throwaway experiments, not part of the shipped app: they manage their own package versions
+       instead of the repository's central package list, and are NOT included in OVST.slnx. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
