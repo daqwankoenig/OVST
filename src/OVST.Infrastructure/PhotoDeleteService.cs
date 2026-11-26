@@ -10,6 +10,8 @@ public sealed record DeleteRecoveryResult(string OperationId, DeleteRecoveryOutc
 
 public sealed record DeletePhotoResult(InspectionStatus InspectionStatus, AutomatedReviewStatus AutomatedReviewStatus);
 
+public sealed record DeletePhotosResult(int DeletedCount, IReadOnlyList<(Guid PhotoId, string Reason)> Failed);
+
 /// <summary>
 /// Deletes one photo (P14) using a recoverable pattern:
 ///   journal -> move the stored file aside into OVST's own .ovst-tmp folder (reversible)
@@ -19,8 +21,9 @@ public sealed record DeletePhotoResult(InspectionStatus InspectionStatus, Automa
 /// If it dies after, recovery finishes removing the leftover file.
 /// Closed Inspections refuse (P3/P14). The Automated Review status is derived (P9/P25), so it is
 /// always recalculated from the remaining photos and never stored.
-/// Product Decision Needed (does not block this code): whether deleted photos should go to the Windows
-/// Recycle Bin instead of being permanently removed. Current behavior: permanent, after the UI's confirmation.
+/// P29 (confirmed): deletion is permanent. Nothing goes to the Recycle Bin or Trash; the UI's strong
+/// confirmation is the safety mechanism. Only OVST's managed copy is ever removed; the external source
+/// photograph the copy was imported from is never touched (OVST holds no handle to it after import).
 /// </summary>
 public sealed class PhotoDeleteService(OvstDatabase db, string dataRoot, Action<string>? crashHook = null)
 {
@@ -61,6 +64,27 @@ public sealed class PhotoDeleteService(OvstDatabase db, string dataRoot, Action<
         var inspectionId = Guid.Parse(payload.InspectionId);
         return new DeletePhotoResult(Enum.Parse<InspectionStatus>(payload.NewStatus),
             new InspectionStore(db).GetAutomatedReviewStatus(inspectionId));
+    }
+
+    /// <summary>
+    /// Multi-select delete (P29). Each photo is its own recoverable operation, so a crash part-way leaves
+    /// every photo either fully deleted or fully intact. One failure does not stop the others; the caller
+    /// shows a single summary.
+    /// </summary>
+    public DeletePhotosResult DeletePhotos(IEnumerable<Guid> photoIds)
+    {
+        var deleted = 0;
+        var failed = new List<(Guid, string)>();
+        foreach (var id in photoIds.Distinct())
+        {
+            try { DeletePhoto(id); deleted++; }
+            catch (SimulatedCrashException) { throw; } // test-only; never swallow a simulated crash
+            catch (Exception ex) when (ex is ClosedInspectionException or InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                failed.Add((id, ex.Message));
+            }
+        }
+        return new DeletePhotosResult(deleted, failed);
     }
 
     public IReadOnlyList<DeleteRecoveryResult> Recover()

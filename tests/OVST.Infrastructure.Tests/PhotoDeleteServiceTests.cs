@@ -202,6 +202,61 @@ public class PhotoDeleteServiceTests
         Assert.Equal(1, f.PhotoCount);
     }
 
+    [Fact] public void MultiSelectDelete_RemovesAllSelected_AndKeepsTheRest_P29()
+    {
+        using var f = new Fixture();
+        var a = f.Import("a.jpg", 1);
+        var b = f.Import("b.jpg", 2);
+        f.Import("c.jpg", 3);
+
+        var result = f.Delete().DeletePhotos([a, b, a]); // duplicate id in the selection is ignored
+
+        Assert.Equal(2, result.DeletedCount);
+        Assert.Empty(result.Failed);
+        Assert.Equal(1, f.PhotoCount);
+        Assert.Equal(1, f.FilesOnDisk);
+        Assert.Equal(0, f.LeftoverTempFiles);
+    }
+
+    [Fact] public void MultiSelectDelete_OneBadId_DoesNotStopTheOthers()
+    {
+        using var f = new Fixture();
+        var a = f.Import("a.jpg", 1);
+
+        var result = f.Delete().DeletePhotos([Guid.NewGuid(), a]);
+
+        Assert.Equal(1, result.DeletedCount);
+        Assert.Single(result.Failed);
+        Assert.Equal(0, f.PhotoCount);
+    }
+
+    [Fact] public void MultiSelectDelete_OnClosedInspection_DeletesNothing()
+    {
+        using var f = new Fixture();
+        var a = f.Import("a.jpg", 1);
+        var b = f.Import("b.jpg", 2);
+        f.Store.ForceStatus(f.InspectionId, InspectionStatus.Closed);
+
+        var result = f.Delete().DeletePhotos([a, b]);
+
+        Assert.Equal(0, result.DeletedCount);
+        Assert.Equal(2, result.Failed.Count);
+        Assert.Equal(2, f.PhotoCount);
+    }
+
+    [Fact] public void Delete_NeverTouchesTheExternalSourcePhoto_P29()
+    {
+        using var f = new Fixture();
+        var a = f.Import("a.jpg", 1);
+        var source = Path.Combine(f.SourceDir, "a.jpg");
+        var before = File.ReadAllBytes(source);
+
+        f.Delete().DeletePhoto(a);
+
+        Assert.True(File.Exists(source));
+        Assert.Equal(before, File.ReadAllBytes(source));
+    }
+
     private static Guid UnanalyzedPhotoId(Fixture f)
     {
         using var c = f.Db.Open();
