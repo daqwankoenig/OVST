@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Throwaway spike: can PDFsharp/MigraDoc 6.2.4 (MIT, final 6.x release) build an inspection-style PDF with ~40 photos?
+       System.Drawing.Common is used ONLY here, to make reduced-size copies; production will use SkiaSharp.
+       Central package management is off for the spikes folder. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+    <!-- PDFsharp-MigraDoc 6.2.4 pulls in Pkcs 8.0.1, which has known vulnerabilities (NU1902/NU1903).
+         8.0.2 is the patched release and satisfies PDFsharp's minimum. OVST does not sign or encrypt PDFs. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+  </ItemGroup>
+
+</Project>
