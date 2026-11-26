@@ -53,8 +53,8 @@ if (args.Length >= 2 && args[0] == "--update")
 var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 var markers = new (string Label, string Path)[]
 {
-    ("A  LocalAppData\\OVST          (collides with install folder)", Path.Combine(local, "OVST", "spike-marker.txt")),
-    ("B  LocalAppData\\OVST-Settings (no collision)", Path.Combine(local, "OVST-Settings", "spike-marker.txt")),
+    ("A  LocalAppData\\OVST\\Data   (P38 default; install folder is now OVSTApp)", Path.Combine(local, "OVST", "Data", "spike-marker.txt")),
+    ("B  LocalAppData\\OVST-Settings", Path.Combine(local, "OVST-Settings", "spike-marker.txt")),
     ("C  AppData (roaming)\\OVST", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OVST", "spike-marker.txt")),
     ("D  Documents\\OVST-Spike", Path.Combine(docs, "spike-marker.txt")),
 };

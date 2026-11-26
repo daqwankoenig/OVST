@@ -9,7 +9,7 @@ $publish = "spikes\InstallerSpike\publish\$Version"
 $releases = "TestData\InstallerSpike\releases"
 
 dotnet publish spikes\InstallerSpike\InstallerSpike.csproj -c Release --self-contained -r win-x64 -p:Version=$Version -o $publish
-vpk pack --packId OVST --packVersion $Version --packDir $publish --mainExe InstallerSpike.exe --packTitle "OVST Spike" --outputDir $releases
+vpk pack --packId OVSTApp --runtime win-x64 --packVersion $Version --packDir $publish --mainExe InstallerSpike.exe --packTitle "OVST Spike" --outputDir $releases
 
 Write-Host ""
 Write-Host "Done. Files in ${releases}:"
