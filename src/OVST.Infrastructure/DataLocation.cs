@@ -33,6 +33,8 @@ public enum DestinationStatus
     ContainsCurrentData,
     NotWritable,
     InsufficientSpace,
+    /// <summary>Inside OVST's own program folder, which the installer replaces or removes (TR-5, P38).</summary>
+    InsideAppInstallFolder,
 }
 
 public enum StorageWarning
@@ -112,7 +114,8 @@ public sealed class DataLocationSettings(string settingsDir)
 public sealed class DataLocationService(
     string settingsDir,
     Action<string>? crashHook = null,
-    Func<string, long?>? freeSpaceProvider = null)
+    Func<string, long?>? freeSpaceProvider = null,
+    string? appInstallDir = null)
 {
     public const string OvstDataFolderName = "OVST Data";
     private const string DbFileName = "ovst.db";
@@ -151,6 +154,8 @@ public sealed class DataLocationService(
         var dest = Normalize(candidate);
         var warnings = WarningsFor(dest);
 
+        if (appInstallDir is not null && OvstPaths.IsSameOrInside(dest, appInstallDir))
+            return new(DestinationStatus.InsideAppInstallFolder, dest, warnings);
         if (Same(dest, current)) return new(DestinationStatus.SameAsCurrent, dest, warnings);
         if (IsInside(dest, current)) return new(DestinationStatus.InsideCurrentData, dest, warnings);
         if (IsInside(current, dest)) return new(DestinationStatus.ContainsCurrentData, dest, warnings);
