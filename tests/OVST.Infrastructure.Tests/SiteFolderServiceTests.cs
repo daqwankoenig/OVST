@@ -147,8 +147,67 @@ public class SiteFolderServiceTests
         using var f = new Fixture();
         var svc = f.Service();
         var id = svc.CreateSite("community center", "1 Main St");
+        var marker = Path.Combine(f.SiteDir("community center"), "keep.txt");
+        File.WriteAllText(marker, "site data");
+
         svc.RenameSite(id, "Community Center");
+
         Assert.Equal("Community Center", svc.GetSite(id).Name);
+        Assert.Equal("Community Center", svc.GetSite(id).FolderName);
+        Assert.Equal("site data", File.ReadAllText(Path.Combine(f.SiteDir("Community Center"), "keep.txt")));
+        Assert.Equal("Community Center", Path.GetFileName(Assert.Single(
+            Directory.EnumerateDirectories(Path.Combine(f.Root, "Sites")))));
+        Assert.Equal(0, svc.PendingOperationCount());
+    }
+
+    [Fact] public void CaseOnlyRename_CrashAfterIntermediateMove_Recovers()
+    {
+        using var f = new Fixture();
+        var id = f.Service().CreateSite("church", "1 Main St");
+        var marker = Path.Combine(f.SiteDir("church"), "keep.txt");
+        File.WriteAllText(marker, "site data");
+
+        Assert.Throws<SimulatedCrashException>(() =>
+            f.Service(Fixture.CrashAt("AfterIntermediateMove")).RenameSite(id, "Church"));
+
+        Assert.False(Directory.Exists(f.SiteDir("church")));
+        Assert.Single(Directory.EnumerateDirectories(Path.Combine(f.Root, "Sites")));
+        Assert.Equal("church", f.Service().GetSite(id).Name);
+        Assert.Equal(RecoveryOutcome.RolledForward, Assert.Single(f.Service().Recover()).Outcome);
+        Assert.Equal("site data", File.ReadAllText(Path.Combine(f.SiteDir("Church"), "keep.txt")));
+        Assert.Equal(new SiteRecord("Church", "Church"), f.Service().GetSite(id));
+    }
+
+    [Fact] public void CaseOnlyRename_CrashAfterFinalMove_RecoveryFinalizes()
+    {
+        using var f = new Fixture();
+        var id = f.Service().CreateSite("church", "1 Main St");
+
+        Assert.Throws<SimulatedCrashException>(() =>
+            f.Service(Fixture.CrashAt("AfterMove")).RenameSite(id, "Church"));
+
+        Assert.Equal(RecoveryOutcome.Finalized, Assert.Single(f.Service().Recover()).Outcome);
+        Assert.Equal(new SiteRecord("Church", "Church"), f.Service().GetSite(id));
+        Assert.Equal("Church", Path.GetFileName(Assert.Single(
+            Directory.EnumerateDirectories(Path.Combine(f.Root, "Sites")))));
+    }
+
+    [Fact] public void CaseOnlyRename_RecoveryWithUnexpectedOriginalFolder_PreservesBothFolders()
+    {
+        using var f = new Fixture();
+        var id = f.Service().CreateSite("church", "1 Main St");
+        Assert.Throws<SimulatedCrashException>(() =>
+            f.Service(Fixture.CrashAt("AfterIntermediateMove")).RenameSite(id, "Church"));
+        var unexpected = f.SiteDir("church");
+        Directory.CreateDirectory(unexpected);
+        File.WriteAllText(Path.Combine(unexpected, "keep.txt"), "unexpected");
+        var temporary = Assert.Single(Directory.EnumerateDirectories(Path.Combine(f.Root, "Sites")),
+            path => !string.Equals(Path.GetFileName(path), "church", StringComparison.Ordinal));
+
+        Assert.Equal(RecoveryOutcome.NeedsAttention, Assert.Single(f.Service().Recover()).Outcome);
+        Assert.True(File.Exists(Path.Combine(unexpected, "keep.txt")));
+        Assert.True(Directory.Exists(temporary));
+        Assert.Equal("church", f.Service().GetSite(id).Name);
     }
 
     [Fact] public void DatabaseIndex_AlsoRejectsDuplicateNames_P22()
@@ -164,5 +223,42 @@ public class SiteFolderServiceTests
         Assert.Equal("A_B", SiteFolderService.ToFolderName("A/B"));
         Assert.Equal("Church", SiteFolderService.ToFolderName("  Church. "));
         Assert.Equal("Site", SiteFolderService.ToFolderName("..."));
+    }
+
+    [Theory]
+    [InlineData("CON", "CON_")]
+    [InlineData("con", "con_")]
+    [InlineData("PRN", "PRN_")]
+    [InlineData("AUX", "AUX_")]
+    [InlineData("NUL", "NUL_")]
+    [InlineData("COM1", "COM1_")]
+    [InlineData("com9", "com9_")]
+    [InlineData("LPT1", "LPT1_")]
+    [InlineData("LPT9", "LPT9_")]
+    [InlineData("NUL.txt", "NUL.txt_")]
+    [InlineData("COM1.jpg", "COM1.jpg_")]
+    [InlineData("CONIN$", "CONIN$_")]
+    [InlineData("CONOUT$.log", "CONOUT$.log_")]
+    public void ReservedWindowsDeviceNames_AreMappedToSafeFolderNames(string siteName, string expected) =>
+        Assert.Equal(expected, SiteFolderService.ToFolderName(siteName));
+
+    [Theory]
+    [InlineData("COM10")]
+    [InlineData("LPT0")]
+    [InlineData("CONference")]
+    [InlineData("NUL backup")]
+    [InlineData("Community Center")]
+    public void NormalFolderNames_AreNotChanged(string siteName) =>
+        Assert.Equal(siteName, SiteFolderService.ToFolderName(siteName));
+
+    [Fact] public void CreateSite_ReservedNameKeepsHumanFacingName()
+    {
+        using var f = new Fixture();
+        var svc = f.Service();
+
+        var id = svc.CreateSite("CON", "1 Main St");
+
+        Assert.Equal(new SiteRecord("CON", "CON_"), svc.GetSite(id));
+        Assert.True(Directory.Exists(f.SiteDir("CON_")));
     }
 }

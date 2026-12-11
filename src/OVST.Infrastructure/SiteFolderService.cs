@@ -26,17 +26,41 @@ public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<s
 {
     private const string Kind = "RenameSiteFolder";
 
-    private sealed record RenamePayload(string SiteId, string NewName, string FromFolder, string ToFolder);
+    private sealed record RenamePayload(
+        string SiteId, string NewName, string FromFolder, string ToFolder, string? IntermediateFolder = null);
 
     private string FolderPath(string folder) => Path.Combine(dataRoot, "Sites", folder);
 
-    /// <summary>Makes a Windows-safe folder name. (Reserved names like CON are not handled yet.)</summary>
+    /// <summary>Makes a Windows-safe folder name while leaving the human-facing Site Name unchanged.</summary>
     public static string ToFolderName(string siteName)
     {
         var chars = siteName.Select(ch => Array.IndexOf(Path.GetInvalidFileNameChars(), ch) >= 0 ? '_' : ch).ToArray();
         var name = new string(chars).Trim().TrimEnd('.', ' ');
-        return name.Length == 0 ? "Site" : name;
+        if (name.Length == 0) return "Site";
+        return IsReservedDeviceName(name) ? name + "_" : name;
     }
+
+    private static bool IsReservedDeviceName(string name)
+    {
+        var deviceName = name.Split('.')[0].TrimEnd(' ', '.');
+        if (deviceName.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("NUL", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return deviceName.Length == 4 &&
+            (deviceName.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+             deviceName.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+            deviceName[3] is >= '1' and <= '9' or '\u00b9' or '\u00b2' or '\u00b3';
+    }
+
+    private bool HasExactFolder(string folder) =>
+        Directory.Exists(Path.Combine(dataRoot, "Sites")) &&
+        Directory.EnumerateDirectories(Path.Combine(dataRoot, "Sites"))
+            .Any(path => string.Equals(Path.GetFileName(path), folder, StringComparison.Ordinal));
 
     public Guid CreateSite(string name, string address)
     {
@@ -76,29 +100,59 @@ public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<s
 
         JournalGuard.ThrowIfOperationsPending(db);
 
-        // Case-only change: Windows treats the folders as the same, so only the display name changes.
-        // (Limitation of this spike: the folder's capitalization on disk is not updated.)
-        if (string.Equals(current.FolderName, newFolder, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(current.FolderName, newFolder, StringComparison.Ordinal))
         {
             using var c0 = db.Open();
-            Exec(c0, "UPDATE sites SET name=$n WHERE id=$i", ("$n", newName), ("$i", siteId.ToString()));
+            Exec(c0, "UPDATE sites SET name=$n, folder_name=$f WHERE id=$i",
+                ("$n", newName), ("$f", newFolder), ("$i", siteId.ToString()));
             return;
+        }
+
+        var isCaseOnlyRename = string.Equals(current.FolderName, newFolder, StringComparison.OrdinalIgnoreCase);
+        if (isCaseOnlyRename)
+        {
+            var fromExists = HasExactFolder(current.FolderName);
+            var toExists = HasExactFolder(newFolder);
+            if (fromExists && toExists)
+                throw new InvalidOperationException("The Site folders are ambiguous; no folder was changed.");
+            if (!fromExists && toExists)
+            {
+                using var c0 = db.Open();
+                Exec(c0, "UPDATE sites SET name=$n, folder_name=$f WHERE id=$i",
+                    ("$n", newName), ("$f", newFolder), ("$i", siteId.ToString()));
+                return;
+            }
+            if (!fromExists)
+                throw new InvalidOperationException("The Site's folder is missing or has unexpected capitalization.");
         }
 
         if (!Directory.Exists(FolderPath(current.FolderName)))
             throw new InvalidOperationException("The Site's folder is missing.");
-        if (Directory.Exists(FolderPath(newFolder)))
+        if (!isCaseOnlyRename && Directory.Exists(FolderPath(newFolder)))
             throw new InvalidOperationException("A folder with the new name already exists.");
 
         var opId = Guid.NewGuid().ToString();
-        var payload = new RenamePayload(siteId.ToString(), newName, current.FolderName, newFolder);
+        var intermediateFolder = isCaseOnlyRename ? ".ovst-rename-" + opId : null;
+        if (intermediateFolder is not null &&
+            (Directory.Exists(FolderPath(intermediateFolder)) || File.Exists(FolderPath(intermediateFolder))))
+            throw new InvalidOperationException("The temporary Site folder already exists.");
+        var payload = new RenamePayload(siteId.ToString(), newName, current.FolderName, newFolder, intermediateFolder);
 
         using (var c = db.Open())
             Exec(c, "INSERT INTO operation_journal(id,kind,payload,state) VALUES($i,$k,$p,'Started')",
                 ("$i", opId), ("$k", Kind), ("$p", JsonSerializer.Serialize(payload)));
         crashHook?.Invoke("AfterJournal");
 
-        Directory.Move(FolderPath(payload.FromFolder), FolderPath(payload.ToFolder));
+        if (payload.IntermediateFolder is { } temporaryFolder)
+        {
+            Directory.Move(FolderPath(payload.FromFolder), FolderPath(temporaryFolder));
+            crashHook?.Invoke("AfterIntermediateMove");
+            Directory.Move(FolderPath(temporaryFolder), FolderPath(payload.ToFolder));
+        }
+        else
+        {
+            Directory.Move(FolderPath(payload.FromFolder), FolderPath(payload.ToFolder));
+        }
         crashHook?.Invoke("AfterMove");
 
         Finalize(opId, payload);
@@ -121,6 +175,40 @@ public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<s
         foreach (var (id, json) in pending)
         {
             var p = JsonSerializer.Deserialize<RenamePayload>(json)!;
+            if (p.IntermediateFolder is { } temporaryFolder)
+            {
+                var caseFromExists = HasExactFolder(p.FromFolder);
+                var temporaryExists = HasExactFolder(temporaryFolder);
+                var caseToExists = HasExactFolder(p.ToFolder);
+
+                if (caseFromExists && !temporaryExists && !caseToExists)
+                {
+                    Directory.Move(FolderPath(p.FromFolder), FolderPath(temporaryFolder));
+                    caseFromExists = false;
+                    temporaryExists = true;
+                }
+
+                if (!caseFromExists && temporaryExists && !caseToExists)
+                {
+                    Directory.Move(FolderPath(temporaryFolder), FolderPath(p.ToFolder));
+                    Finalize(id, p);
+                    results.Add(new(id, RecoveryOutcome.RolledForward, "Case-only folder rename completed."));
+                }
+                else if (!caseFromExists && !temporaryExists && caseToExists)
+                {
+                    Finalize(id, p);
+                    results.Add(new(id, RecoveryOutcome.Finalized, "Folder was already renamed; database updated."));
+                }
+                else
+                {
+                    using var c = db.Open();
+                    Exec(c, "UPDATE operation_journal SET state='NeedsAttention' WHERE id=$i", ("$i", id));
+                    results.Add(new(id, RecoveryOutcome.NeedsAttention,
+                        "Case-only rename folders are ambiguous; no further folders were changed."));
+                }
+                continue;
+            }
+
             var fromExists = Directory.Exists(FolderPath(p.FromFolder));
             var toExists = Directory.Exists(FolderPath(p.ToFolder));
 
