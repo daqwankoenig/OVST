@@ -35,6 +35,29 @@ Assert.True(v >= 4);
         t.Store.CreateInspection(t.Store.CreateSite("B", "y"), D);
     }
 
+    [Fact] public void MarkCompleted_PersistsCompletionDateAndRejectsInvalidTransitions_P5()
+    {
+        using var t = new TempDb();
+        var inspection = t.Store.CreateInspection(t.Store.CreateSite("A", "x"), D);
+
+        t.Store.MarkCompleted(inspection, D);
+
+        Assert.Equal(InspectionStatus.Completed, t.Store.GetStatus(inspection));
+        using (var c = t.Db.Open())
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = "SELECT completed_on FROM inspections WHERE id=$i";
+            cmd.Parameters.AddWithValue("$i", inspection.ToString());
+            Assert.Equal(D.ToString("yyyy-MM-dd"), cmd.ExecuteScalar());
+        }
+
+        Assert.Throws<InvalidOperationException>(() => t.Store.MarkCompleted(inspection, D.AddDays(1)));
+        Assert.Equal(InspectionStatus.Completed, t.Store.GetStatus(inspection));
+
+        t.Store.ForceStatus(inspection, InspectionStatus.Closed);
+        Assert.Throws<ClosedInspectionException>(() => t.Store.MarkCompleted(inspection, D.AddDays(1)));
+    }
+
     [Fact] public void RecordAnalysis_InProgress_Succeeds()
     {
         using var t = new TempDb();
