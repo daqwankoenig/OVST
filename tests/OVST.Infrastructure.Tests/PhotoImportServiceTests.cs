@@ -112,6 +112,25 @@ public class PhotoImportServiceTests
         Assert.Equal(0, f.Import().PendingOperationCount());
     }
 
+    [Fact] public void CrashAfterJournal_BeforeDirectoriesCreated_RecoveryRollsBackWithoutEmptyFolders()
+    {
+        using var f = new Fixture();
+        var src = f.MakePhoto("a.jpg");
+
+        Assert.Throws<SimulatedCrashException>(() =>
+            f.Import(Fixture.CrashAt("AfterJournal")).ImportPhoto(f.InspectionId, src));
+
+        Assert.False(Directory.Exists(f.PhotosDir));
+        Assert.False(Directory.Exists(f.TempDir));
+        Assert.Equal(0, f.PhotoCount);
+
+        var r = Assert.Single(f.Import().Recover());
+        Assert.Equal(ImportRecoveryOutcome.DiscardedPartialCopy, r.Outcome);
+        Assert.False(Directory.Exists(f.PhotosDir));
+        Assert.False(Directory.Exists(f.TempDir));
+        Assert.Equal(0, f.Import().PendingOperationCount());
+    }
+
     [Fact] public void CrashMidCopy_RecoveryDiscardsPartialCopy_ThenReimportWorks()
     {
         using var f = new Fixture();

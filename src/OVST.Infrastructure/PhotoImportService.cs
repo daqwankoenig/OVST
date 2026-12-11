@@ -47,8 +47,6 @@ public sealed class PhotoImportService(OvstDatabase db, string dataRoot, Action<
         var duplicate = HashExists(inspectionId, hash); // P10 (scope assumed: same Inspection)
 
         var photosDir = PhotosDir(info.SiteFolder, info.Date);
-        Directory.CreateDirectory(photosDir);
-        Directory.CreateDirectory(TempDir(info.SiteFolder, info.Date));
 
         var originalName = Path.GetFileName(sourcePath);
         var payload = new ImportPayload(inspectionId.ToString(), Guid.NewGuid().ToString(), info.SiteFolder, info.Date,
@@ -59,6 +57,9 @@ public sealed class PhotoImportService(OvstDatabase db, string dataRoot, Action<
             Exec(c, null, "INSERT INTO operation_journal(id,kind,payload,state) VALUES($i,$k,$p,'Started')",
                 ("$i", opId), ("$k", Kind), ("$p", JsonSerializer.Serialize(payload)));
         crashHook?.Invoke("AfterJournal");
+
+        Directory.CreateDirectory(photosDir);
+        Directory.CreateDirectory(TempDir(info.SiteFolder, info.Date));
 
         var temp = TempPath(payload, opId);
         CopyWithHook(sourcePath, temp);
