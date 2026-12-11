@@ -45,6 +45,8 @@ public sealed class InspectionFolderService(OvstDatabase db, string dataRoot, Ac
         if (info.Date == newDate) return; // nothing changes, so nothing is edited
         if (DateInUse(info.SiteId, newDate, inspectionId)) throw new DuplicateInspectionException(); // P1/P2
 
+        JournalGuard.ThrowIfOperationsPending(db);
+
         var payload = new DatePayload(inspectionId.ToString(), info.SiteFolder,
             info.Date.ToString(DateFormat), newDate.ToString(DateFormat), newStatus.ToString());
         if (!Directory.Exists(DirPath(payload.SiteFolder, payload.FromDate)))

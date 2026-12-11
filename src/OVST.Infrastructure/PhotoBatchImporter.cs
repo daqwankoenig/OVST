@@ -31,7 +31,7 @@ public sealed class PhotoBatchImporter(PhotoImportService service)
             {
                 throw;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationsPendingException)
             {
                 failed.Add(new PhotoImportFailure(path, ex.Message));
             }

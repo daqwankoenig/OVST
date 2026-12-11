@@ -74,6 +74,8 @@ public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<s
         if (NameInUse(newName, siteId)) throw new SiteNameInUseException();
         var newFolder = ToFolderName(newName);
 
+        JournalGuard.ThrowIfOperationsPending(db);
+
         // Case-only change: Windows treats the folders as the same, so only the display name changes.
         // (Limitation of this spike: the folder's capitalization on disk is not updated.)
         if (string.Equals(current.FolderName, newFolder, StringComparison.OrdinalIgnoreCase))

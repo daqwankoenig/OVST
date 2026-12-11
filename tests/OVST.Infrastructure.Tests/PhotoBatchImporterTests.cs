@@ -89,6 +89,51 @@ public class PhotoBatchImporterTests
         Assert.Throws<ClosedInspectionException>(() => f.Batch.Import(f.InspectionId, [f.MakePhoto("a.jpg", 1)]));
     }
 
+    [Fact] public void Batch_PendingOperation_ReportsEachFailureAndContinues()
+    {
+        using var f = new Fixture();
+        var first = f.MakePhoto("a.jpg", 1);
+        var interrupted = f.MakePhoto("b.jpg", 2);
+        var third = f.MakePhoto("c.jpg", 3);
+        var fourth = f.MakePhoto("d.jpg", 4);
+        var journalCount = 0;
+        var importer = new PhotoBatchImporter(new PhotoImportService(f.Db, f.Root, point =>
+        {
+            if (point == "AfterJournal" && ++journalCount == 2) throw new IOException("Copy failed.");
+        }));
+
+        var result = importer.Import(f.InspectionId, [first, interrupted, third, fourth]);
+
+        Assert.Equal("a.jpg", Assert.Single(result.Imported).StoredName);
+        Assert.Equal(0, result.DuplicateCount);
+        Assert.Collection(result.Failed,
+            failure => Assert.Equal(new PhotoImportFailure(interrupted, "Copy failed."), failure),
+            failure => Assert.Equal(new PhotoImportFailure(third, new OperationsPendingException().Message), failure),
+            failure => Assert.Equal(new PhotoImportFailure(fourth, new OperationsPendingException().Message), failure));
+        Assert.Equal(2, journalCount);
+        Assert.Equal(1, JournalGuard.PendingCount(f.Db));
+        Assert.Equal(["a.jpg"], f.OriginalNames());
+        Assert.True(File.Exists(interrupted));
+        Assert.True(File.Exists(third));
+        Assert.True(File.Exists(fourth));
+    }
+
+    [Fact] public void Batch_ClosedInspectionStillRefusesWhenOperationPending()
+    {
+        using var f = new Fixture();
+        var source = f.MakePhoto("a.jpg", 1);
+        var importer = new PhotoImportService(f.Db, f.Root, point =>
+        {
+            if (point == "AfterJournal") throw new SimulatedCrashException(point);
+        });
+        Assert.Throws<SimulatedCrashException>(() => importer.ImportPhoto(f.InspectionId, source));
+        f.Store.ForceStatus(f.InspectionId, InspectionStatus.Closed);
+
+        Assert.Throws<ClosedInspectionException>(() => f.Batch.Import(f.InspectionId, [source]));
+        Assert.Empty(f.OriginalNames());
+        Assert.Equal(1, JournalGuard.PendingCount(f.Db));
+    }
+
     [Fact] public void SameFileName_Collisions_NumberedAndOriginalNameKept_P28()
     {
         using var f = new Fixture();

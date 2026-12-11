@@ -41,6 +41,8 @@ public sealed class PhotoImportService(OvstDatabase db, string dataRoot, Action<
         var newStatus = InspectionLifecycle.ApplyMeaningfulEdit(info.Status); // P15: reopens Completed; Closed refused
         if (!File.Exists(sourcePath)) throw new FileNotFoundException("Photo not found.", sourcePath);
 
+        JournalGuard.ThrowIfOperationsPending(db);
+
         var hash = Sha256File(sourcePath);
         var duplicate = HashExists(inspectionId, hash); // P10 (scope assumed: same Inspection)
 

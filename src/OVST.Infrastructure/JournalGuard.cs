@@ -6,8 +6,8 @@ public sealed class OperationsPendingException()
 
 /// <summary>
 /// TR-1 safety check. A journaled operation that is "Started" or "FileCleanup" was interrupted or is in flight.
-/// Destructive operations (delete Inspection/Site, and later data-location move and restore) refuse to run
-/// until recovery has resolved it. Deliberately conservative: it checks for ANY unfinished operation.
+/// Guarded file-changing operations and backups refuse to run until recovery has resolved it.
+/// Deliberately conservative: it checks for ANY unfinished operation.
 /// "NeedsAttention" entries do not block, because they are parked for the inspector and never resolve themselves.
 /// </summary>
 public static class JournalGuard
