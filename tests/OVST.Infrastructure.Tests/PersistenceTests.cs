@@ -35,6 +35,62 @@ Assert.True(v >= 4);
         t.Store.CreateInspection(t.Store.CreateSite("B", "y"), D);
     }
 
+    [Fact] public void RecordAnalysis_InProgress_Succeeds()
+    {
+        using var t = new TempDb();
+        var inspection = t.Store.CreateInspection(t.Store.CreateSite("A", "x"), D);
+        var photo = t.Store.AddPhoto(inspection, "a.jpg", "H1", D).PhotoId;
+
+        t.Store.RecordAnalysis(photo, ["Possible moss"], suitabilityWarnings: 1);
+
+        Assert.Equal(InspectionStatus.InProgress, t.Store.GetStatus(inspection));
+        Assert.Equal((1, 1, 1), ReadAnalysisSnapshot(t, photo));
+    }
+
+    [Fact] public void RecordAnalysis_Completed_RefusedWithoutPartialMutation()
+    {
+        using var t = new TempDb();
+        var inspection = t.Store.CreateInspection(t.Store.CreateSite("A", "x"), D);
+        var photo = t.Store.AddPhoto(inspection, "a.jpg", "H1", D).PhotoId;
+        t.Store.MarkCompleted(inspection, D);
+        var before = ReadAnalysisSnapshot(t, photo);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            t.Store.RecordAnalysis(photo, ["Possible moss"], suitabilityWarnings: 1));
+
+        Assert.Equal(InspectionStatus.Completed, t.Store.GetStatus(inspection));
+        Assert.Equal(before, ReadAnalysisSnapshot(t, photo));
+    }
+
+    [Fact] public void RecordAnalysis_Closed_RefusedWithoutPartialMutation()
+    {
+        using var t = new TempDb();
+        var inspection = t.Store.CreateInspection(t.Store.CreateSite("A", "x"), D);
+        var photo = t.Store.AddPhoto(inspection, "a.jpg", "H1", D).PhotoId;
+        t.Store.ForceStatus(inspection, InspectionStatus.Closed);
+        var before = ReadAnalysisSnapshot(t, photo);
+
+        Assert.Throws<ClosedInspectionException>(() =>
+            t.Store.RecordAnalysis(photo, ["Possible moss"], suitabilityWarnings: 1));
+
+        Assert.Equal(InspectionStatus.Closed, t.Store.GetStatus(inspection));
+        Assert.Equal(before, ReadAnalysisSnapshot(t, photo));
+    }
+
+    [Fact] public void RecordAnalysis_AlreadyAnalyzedPhoto_RefusedWithoutMutation()
+    {
+        using var t = new TempDb();
+        var inspection = t.Store.CreateInspection(t.Store.CreateSite("A", "x"), D);
+        var photo = t.Store.AddPhoto(inspection, "a.jpg", "H1", D).PhotoId;
+        t.Store.RecordAnalysis(photo, ["Original observation"], suitabilityWarnings: 1);
+        var before = ReadAnalysisSnapshot(t, photo);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            t.Store.RecordAnalysis(photo, ["Duplicate observation"], suitabilityWarnings: 1));
+
+        Assert.Equal(before, ReadAnalysisSnapshot(t, photo));
+    }
+
     [Fact] public void DuplicateContent_Warns_RegardlessOfFileName_P10()
     {
         using var t = new TempDb();
@@ -122,5 +178,21 @@ Assert.True(v >= 4);
         cmd.CommandText = "SELECT id FROM automated_observations WHERE photo_id=$p";
         cmd.Parameters.AddWithValue("$p", photoId.ToString());
         return Guid.Parse((string)cmd.ExecuteScalar()!);
+    }
+
+    private static (int Analyzed, int Observations, int Warnings) ReadAnalysisSnapshot(TempDb t, Guid photoId)
+    {
+        using var c = t.Db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT analyzed,
+                   (SELECT COUNT(*) FROM automated_observations WHERE photo_id=$p),
+                   (SELECT COUNT(*) FROM image_suitability_warnings WHERE photo_id=$p)
+            FROM photos WHERE id=$p
+            """;
+        cmd.Parameters.AddWithValue("$p", photoId.ToString());
+        using var r = cmd.ExecuteReader();
+        Assert.True(r.Read());
+        return (r.GetInt32(0), r.GetInt32(1), r.GetInt32(2));
     }
 }

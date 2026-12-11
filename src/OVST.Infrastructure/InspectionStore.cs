@@ -76,6 +76,22 @@ public sealed class InspectionStore(OvstDatabase db)
     {
         using var c = db.Open();
         using var tx = c.BeginTransaction();
+        string inspectionId;
+        bool analyzed;
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT inspection_id, analyzed FROM photos WHERE id=$p";
+            cmd.Parameters.AddWithValue("$p", photoId.ToString());
+            using var r = cmd.ExecuteReader();
+            if (!r.Read()) throw new InvalidOperationException("Photo not found.");
+            inspectionId = r.GetString(0);
+            analyzed = r.GetInt32(1) == 1;
+        }
+
+        InspectionLifecycle.EnsureCanRecordAutomatedReview(ReadStatus(c, Guid.Parse(inspectionId), tx));
+        if (analyzed) throw new InvalidOperationException("Automated Review has already been performed for this photo.");
+
         Exec(c, "UPDATE photos SET analyzed=1 WHERE id=$p", tx, ("$p", photoId.ToString()));
         foreach (var t in observationTexts)
             Exec(c, "INSERT INTO automated_observations(id,photo_id,text) VALUES($i,$p,$t)", tx,

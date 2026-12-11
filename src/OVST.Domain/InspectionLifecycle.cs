@@ -23,6 +23,13 @@ public static class InspectionLifecycle
         _ => throw new InvalidOperationException("Inspection is already Completed."),
     };
 
+    public static void EnsureCanRecordAutomatedReview(InspectionStatus current)
+    {
+        if (current == InspectionStatus.Closed) throw new ClosedInspectionException();
+        if (current == InspectionStatus.Completed)
+            throw new InvalidOperationException("Automated Review cannot be recorded while an Inspection is Completed.");
+    }
+
     /// <summary>P5: eligible one year after the most recent Completed date.</summary>
     public static bool IsEligibleToClose(InspectionStatus status, DateOnly? completedOn, DateOnly today) =>
         status == InspectionStatus.Completed && completedOn is { } c && today >= c.AddYears(1);
