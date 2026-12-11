@@ -1,38 +1,40 @@
-# Dependencies and licenses
+# Dependencies and licensing
 
-Every dependency added to OVST must be recorded here with its license, why it is used, and
-whether the license was verified from the package's own page or repository (not memory).
-Update this file in the same commit that adds or upgrades a dependency.
+OVST-owned source code is licensed under GPLv3; see [LICENSE](../LICENSE). This does not relicense third-party packages, assets, models, datasets, or documentation. They retain their own licenses and redistribution terms.
 
-OVST's own license: **not yet chosen** (project-owner decision before the repository is made public).
+Versions below are those pinned in the repository as of this review. License identifiers were checked against the packages' published NuGet nuspec metadata or, for SQLite, the package's included license file. PASS means the stated license was verified for the named package; it is not approval of an eventual application distribution.
 
-## Current dependencies
+## Current solution and test dependencies
 
-| Component | Version | License | Verified? | Notes |
-|---|---|---|---|---|
-| .NET SDK / runtime | 10.0 (LTS) | MIT | Background knowledge - verify | Supported to Nov 2028 |
-| Microsoft.Data.Sqlite.Core | 10.0.0 | MIT | Background knowledge - verify | SQLite access |
-| SQLitePCLRaw.config.e_sqlite3 | 3.0.0 | Apache-2.0 | Yes (package page) | Configuration only, no native code |
-| SourceGear.sqlite3 | 3.53.4 | License to confirm | **Not yet** | Native SQLite build; replaces vulnerable bundled build (CVE-2025-6965). SQLite itself is public domain |
-| xunit.v3 | 3.2.1 | Apache-2.0 | Yes (package page) | Tests only; not shipped |
-| xunit.runner.visualstudio | 3.1.5 | Apache-2.0 | Yes (package page) | Tests only; not shipped |
-| Microsoft.NET.Test.Sdk | 18.0.1 | MIT | Background knowledge - verify | Tests only; not shipped |
+| Component | Version | Scope | License and evidence | Redistribution and GPLv3 notes | Status |
+|---|---:|---|---|---|---|
+| Microsoft.Data.Sqlite.Core | 10.0.0 | Application persistence | MIT; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlite.core/10.0.0/microsoft.data.sqlite.core.nuspec) | Preserve MIT notices in any distribution. The package does not itself include SQLite native binaries. No apparent GPLv3 incompatibility. | PASS |
+| SQLitePCLRaw.config.e_sqlite3 | 3.0.0 | SQLite provider configuration | Apache-2.0; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/sqlitepclraw.config.e_sqlite3/3.0.0/sqlitepclraw.config.e_sqlite3.nuspec) | Preserve the Apache-2.0 license and any applicable NOTICE file. This configuration package does not itself contain the native SQLite library. No apparent GPLv3 incompatibility. | PASS |
+| SourceGear.sqlite3 | 3.53.4 | Native SQLite builds | SQLite Public Domain; package nuspec points to `LICENSE.txt`, whose text identifies SQLite as public domain. | Keep the SQLite license/attribution material with any redistributed native build. No apparent GPLv3 incompatibility. Final packaged native-file and notice review remains required. | PASS |
+| xunit.v3 | 3.2.1 | Tests only | Apache-2.0; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/xunit.v3/3.2.1/xunit.v3.nuspec) | Development/test dependency, not part of the application. No apparent GPLv3 incompatibility. | PASS |
+| xunit.runner.visualstudio | 3.1.5 | Tests only | Apache-2.0; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/xunit.runner.visualstudio/3.1.5/xunit.runner.visualstudio.nuspec) | Development/test dependency, not part of the application. No apparent GPLv3 incompatibility. | PASS |
+| Microsoft.NET.Test.Sdk | 18.0.1 | Tests only | MIT; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/microsoft.net.test.sdk/18.0.1/microsoft.net.test.sdk.nuspec) | Development/test dependency, not part of the application. Preserve MIT notices if redistributed. No apparent GPLv3 incompatibility. | PASS |
 
-## Planned (not yet added; approved only for spikes)
+## Spike and distribution-tool dependencies
 
-| Component | License notes |
-|---|---|
-| Avalonia 12 | MIT core. Do not require Avalonia paid/account-based tools for contributors |
-| SkiaSharp 4.x | MIT; native FreeType is dual-licensed (use the FreeType License) |
-| PDFsharp/MigraDoc | **Pin to 6.2.4 (MIT). Versions 6.5 and later are AGPL/commercial. Never upgrade without a separate licensing review.** |
-| ONNX Runtime | MIT; telemetry must be disabled at startup and verified |
-| Velopack | MIT (installer/update) |
+These packages are referenced by experiments under `spikes/`, which are not included in `OVST.slnx` and are not production application dependencies.
 
-## Models and datasets
+| Component | Version | Use | License and evidence | Redistribution and GPLv3 notes | Status |
+|---|---:|---|---|---|---|
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent | 12.1.4 | Photo viewer spike | MIT; [Avalonia](https://api.nuget.org/v3-flatcontainer/avalonia/12.1.4/avalonia.nuspec), [Desktop](https://api.nuget.org/v3-flatcontainer/avalonia.desktop/12.1.4/avalonia.desktop.nuspec), [Fluent theme](https://api.nuget.org/v3-flatcontainer/avalonia.themes.fluent/12.1.4/avalonia.themes.fluent.nuspec) | Preserve MIT notices if redistributed. No apparent GPLv3 incompatibility. | PASS |
+| PDFsharp-MigraDoc | 6.2.4 | PDF spike | MIT; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/pdfsharp-migradoc/6.2.4/pdfsharp-migradoc.nuspec) | Spike-only. Recheck the exact license and transitive dependencies before selecting a production PDF package or changing this version. No apparent GPLv3 incompatibility for this pinned package. | PASS |
+| System.Drawing.Common | 10.0.0 | Photo generator and PDF spike | MIT; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/system.drawing.common/10.0.0/system.drawing.common.nuspec) | Spike-only; not a production image dependency. Preserve MIT notices if redistributed. No apparent GPLv3 incompatibility. | PASS |
+| System.Security.Cryptography.Pkcs | 8.0.2 | PDF spike | MIT; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/system.security.cryptography.pkcs/8.0.2/system.security.cryptography.pkcs.nuspec) | Spike-only. The spike pins this version; preserve MIT notices if redistributed. No apparent GPLv3 incompatibility. | PASS |
+| Velopack | 1.2.161 | Installer spike and its build script | MIT; [NuGet nuspec](https://api.nuget.org/v3-flatcontainer/velopack/1.2.161/velopack.nuspec) | Spike/tooling only; not an approved production installer dependency. Review the actual published installer payload and notices if selected. No apparent GPLv3 incompatibility. | PASS |
 
-None selected. No pretrained weights or datasets may be added until license, provenance and
-redistribution rights are recorded here. Model files are ignored by Git by default.
+## Assets, models, and datasets
 
-## Rules
-- No real inspection photos, inspection data, secrets or signing credentials in this repository.
-- Test photos belong in the ignored `TestData/` folder (or are generated synthetic images).
+No third-party application assets, Automated Review models, or datasets are selected or tracked. The repository's ignored local `TestData/` files are generated spike outputs; the photo generator creates synthetic images without inspection data. No permission to redistribute other photos, fonts, icons, models, or datasets should be inferred from their availability online.
+
+Do not add real inspection photographs or records, property/location data, or model/dataset material unless provenance, license, privacy implications, and redistribution rights have been established and recorded.
+
+## Distribution review still required
+
+The packages above are direct references, not a complete license inventory for a future release. The production application and its publish layout are not yet established. Before distributing an application or installer, review the resolved transitive dependency closure, native/runtime files, license and NOTICE requirements, and the final installer payload; record the results here. This gate remains **REVIEW REQUIRED** until that release-specific review is complete.
+
+Update this file in the same change that adds or upgrades a dependency. Do not upgrade packages as part of this licensing record.
