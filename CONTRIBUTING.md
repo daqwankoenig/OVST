@@ -31,4 +31,6 @@ Do not contribute real or private inspection photographs, inspection records, pr
 
 ## Community and security reporting
 
-OVST intends to adopt a Code of Conduct, but has not adopted one yet because its private reporting mechanism has not been approved. The [security policy](SECURITY.md) is prepared, but external private vulnerability reporting is not yet operational. Do not post sensitive vulnerability details in public issues; see the readiness status in [the public repository readiness report](docs/development/public-repository-readiness.md).
+OVST has adopted the Contributor Covenant Code of Conduct; see CODE_OF_CONDUCT.md. Report Code of Conduct concerns privately to help@ovst.on.spiceworks.com rather than through public issues or discussions.
+
+GitHub Private Vulnerability Reporting is the approved mechanism for sensitive security reports. Do not post sensitive vulnerability details in ordinary public issues or discussions. The repository readiness process must verify that Private Vulnerability Reporting is enabled and usable before public launch; see the public repository readiness report.
