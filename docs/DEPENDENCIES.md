@@ -33,8 +33,10 @@ No third-party application assets, Automated Review models, or datasets are sele
 
 Do not add real inspection photographs or records, property/location data, or model/dataset material unless provenance, license, privacy implications, and redistribution rights have been established and recorded.
 
-## Distribution review still required
+## Binary distribution review still required
 
-The packages above are direct references, not a complete license inventory for a future release. The production application and its publish layout are not yet established. Before distributing an application or installer, review the resolved transitive dependency closure, native/runtime files, license and NOTICE requirements, and the final installer payload; record the results here. This gate remains **REVIEW REQUIRED** until that release-specific review is complete.
+The packages above are direct references and document the third-party material currently relevant to publication of the source repository. Product & Specification confirmed that the eventual production binary-distribution audit is a separate release gate and does not block publication of the source repository during active development.
+
+Before distributing an application or installer, review the actual release being prepared, including the resolved transitive dependency closure, native/runtime components, installer/package contents, required licenses and NOTICE/attribution obligations, and other bundled third-party material. Any unresolved licensing or redistribution issue must block the affected binary release until resolved.
 
 Update this file in the same change that adds or upgrades a dependency. Do not upgrade packages as part of this licensing record.

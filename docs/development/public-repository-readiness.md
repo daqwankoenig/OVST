@@ -33,11 +33,13 @@ Text blobs were searched for private-key headers, common GitHub/AWS/Slack token 
 
 ## Gate 4 — Dependency / Third-Party Licensing
 
-**BLOCKED**
+**PASS**
 
-Direct package references and spike dependencies were reviewed and recorded in [DEPENDENCIES.md](../DEPENDENCIES.md). The pinned direct packages reviewed declare MIT, Apache-2.0, or SQLite Public Domain terms; no apparent GPLv3 incompatibility was found in those direct package licenses. Tests and spike-only dependencies are distinguished from production dependencies.
+Direct package references, spike dependencies, and third-party material currently relevant to publication of the source repository were reviewed and recorded in `docs/DEPENDENCIES.md`. The pinned direct packages reviewed declare MIT, Apache-2.0, or SQLite Public Domain terms; no apparent GPLv3 incompatibility was identified in those reviewed direct package licenses. Tests and spike-only dependencies are distinguished from production dependencies, and no unresolved third-party asset, model, or dataset redistribution issue was identified for the material currently being published.
 
-The final production application, resolved transitive dependency closure, native/runtime files, installer payload, and release notice set do not yet exist as a reviewed distribution. The release-specific redistribution and notice review remains required; no broad package changes were made.
+Product & Specification subsequently clarified that the eventual production binary's resolved transitive dependency closure, native/runtime components, installer/package contents, and required distribution notices belong to a separate release-specific licensing gate. Their future audit does not block publication of the source repository during active development.
+
+Before any OVST binary or installer is distributed, Development must audit the actual release payload, including applicable transitive dependencies, native/runtime components, installer/package contents, licenses, notices, attribution requirements, and other bundled third-party material. Any unresolved licensing or redistribution issue must block the affected binary release until resolved.
 
 ## Gate 5 — Automated Review Models/Datasets
 
