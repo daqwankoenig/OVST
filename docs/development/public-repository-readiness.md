@@ -2,13 +2,12 @@
 
 ## Repository State
 
-- Branch: `dev/public-repository-readiness`
-- HEAD at final technical validation, immediately before this report commit: `75b741b` (`Update public dependency licensing documentation`)
-- Build: PASS — `dotnet build .\OVST.slnx --no-restore`, 0 warnings and 0 errors
+- Branch: `dev/private-reporting-readiness`
+- Implementation HEAD at technical validation: `84b61ca5554a9d8708c5a90751b70a7436fd6fc6` (`Configure private reporting guidance`)
+- Build: PASS — `dotnet build .\OVST.slnx --no-restore` succeeded
 - Tests: PASS — `dotnet test .\OVST.slnx --no-build`, 242 passed, 0 failed, 0 skipped
-- Working tree: clean at the validation checkpoint; the report is committed separately, and the post-commit worktree is verified clean before handoff
-- Starting baseline: `00bcf74` on `dev/public-repository-readiness`; initial build succeeded and 242 tests passed
-
+- Working tree at validation: only this readiness report was modified
+- Starting baseline: `75cef213c3e561f825eaaacae534d0fc84cb18ca` on `dev/private-reporting-readiness`
 ## Gate 1 — GPLv3 License
 
 **PASS**
@@ -57,20 +56,21 @@ The README describes OVST's purpose, Windows-first and active-development status
 
 **PASS**
 
-`CONTRIBUTING.md` welcomes practical contributions, gives build/test commands supported by the repository, sets out Product & Specification and Development ownership, and explains that issues, PRs, and implementations do not independently establish Product requirements. It covers testing, documentation, sensitive inspection data, licensing, the planned Code of Conduct, and the security-reporting policy's current limitation.
+`CONTRIBUTING.md` welcomes practical contributions, gives build/test commands supported by the repository, sets out Product & Specification and Development ownership, and explains that issues, PRs, and implementations do not independently establish Product requirements. It covers testing, documentation, sensitive inspection data, licensing, the adopted Code of Conduct and its private reporting address, and the approved GitHub Private Vulnerability Reporting mechanism.
 
 ## Gate 8 — Code of Conduct
 
-**BLOCKED — PRIVATE CODE OF CONDUCT REPORTING MECHANISM REQUIRED**
+**PASS**
 
-No Code of Conduct file was added because the private reporting contact/process has not been approved. The contributor guidance is transparent that a Code of Conduct is planned but not yet adopted. Do not publish until the reporting mechanism is approved and the appropriate current Contributor Covenant text can be adopted without inventing a contact.
+Product & Specification approved `help@ovst.on.spiceworks.com` as OVST's private Code of Conduct reporting address. `CODE_OF_CONDUCT.md` now adopts Contributor Covenant 2.1 with that approved address in its enforcement instructions, and `CONTRIBUTING.md` directs Code of Conduct concerns to the same private address rather than public issues or discussions. No placeholder reporting contact remains.
 
 ## Gate 9 — SECURITY.md
 
-**BLOCKED — PRIVATE SECURITY REPORTING MECHANISM REQUIRED**
+**BLOCKED — PRIVATE VULNERABILITY REPORTING NOT YET OPERATIONALLY VERIFIED**
 
-`SECURITY.md` accurately describes the early-development state, warns against public disclosure of sensitive vulnerability details, requests only useful minimum context through a future approved private route, discourages sharing sensitive inspection data, and makes no response-time promise. It explicitly states that a private reporting mechanism has not been approved or configured; the document is not a usable external reporting channel yet.
+Product & Specification approved GitHub Private Vulnerability Reporting as OVST's private security-reporting mechanism. `SECURITY.md` documents that mechanism, warns against ordinary public disclosure of sensitive vulnerability details, requests only useful minimum context, discourages unnecessary sensitive inspection data, and makes no response or remediation-time promise.
 
+The repository remains private. Read-only GitHub inspection as an administrator returned HTTP 404 for the repository private-vulnerability-reporting endpoint, while the repository API reported `private: true` and `security_and_analysis: null`. Current GitHub documentation describes repository-level Private Vulnerability Reporting for public repositories. Development therefore has not claimed that the mechanism is enabled or usable while OVST remains private. Operational verification remains mandatory as part of the controlled publication transition.
 ## Gate 10 — Issue Templates
 
 **PASS**
@@ -85,10 +85,11 @@ The PR template asks for the change and rationale, related discussion, testing, 
 
 ## Gate 12 — Reporting Contacts
 
-**BLOCKED**
+**BLOCKED — SECURITY REPORTING ACTIVATION/VERIFICATION REQUIRED**
 
-No real private Code of Conduct or security-reporting contact/process has been approved. No address or placeholder route was invented. Both private mechanisms must be configured and verified before publication.
+The Code of Conduct reporting requirement is resolved: Product & Specification approved `help@ovst.on.spiceworks.com`, and the Code of Conduct and contributor guidance use that address consistently.
 
+The security-reporting mechanism is also selected and documented: GitHub Private Vulnerability Reporting. However, it has not yet been operationally verified for OVST while the repository remains private. Gate 12 therefore remains blocked until Private Vulnerability Reporting can be enabled and its reporter-facing availability verified during the controlled publication transition.
 ## Gate 13 — GitHub Configuration Review
 
 **PASS — REVIEW COMPLETE; RECOMMENDATIONS REMAIN**
@@ -107,10 +108,10 @@ Current-facing README and dependency documentation distinguish implemented found
 
 **PASS**
 
-- Build: succeeded with 0 warnings and 0 errors using `dotnet build .\OVST.slnx --no-restore`.
+- Implementation commit validated: `84b61ca5554a9d8708c5a90751b70a7436fd6fc6` (`Configure private reporting guidance`).
+- Build: succeeded using `dotnet build .\OVST.slnx --no-restore`.
 - Tests: 242 passed, 0 failed, 0 skipped using `dotnet test .\OVST.slnx --no-build`.
-- Working tree: clean at the validation checkpoint; the report is a separate documentation-only commit, and final clean status is verified before handoff.
-
+- Working tree at validation contained only this readiness-report update; no implementation files were modified after the validated commit.
 ## Publication Decision
 
 **KEEP REPOSITORY PRIVATE**
@@ -119,15 +120,12 @@ Mandatory gates remain blocked. This report does not authorize or change reposit
 
 ## Product/Owner Actions Required
 
-- Approve and configure a real private Code of Conduct reporting mechanism; then adopt the current appropriate Contributor Covenant text.
-- Approve and configure a usable private security-reporting mechanism and make the policy operational.
-- Complete any Product/Specification decisions required for those reporting mechanisms.
-- Give explicit final publication authorization only after every mandatory readiness gate passes.
+- Code of Conduct and security-reporting mechanism selections are complete.
+- Give explicit final publication authorization only after Development completes the remaining controlled publication-transition verification and every mandatory readiness gate reaches PASS.
 
 ## Development Follow-Up
 
-- Complete the release-specific transitive dependency, native/runtime, installer-payload, attribution, and license/NOTICE audit when the production distribution is defined; update [DEPENDENCIES.md](../DEPENDENCIES.md).
-- Add the Code of Conduct only after its approved private reporting route is available; update `CONTRIBUTING.md` accordingly.
-- Update `SECURITY.md` with the approved private security-reporting route before publication.
+- Complete the release-specific transitive dependency, native/runtime, installer-payload, attribution, and license/NOTICE audit when the production distribution is defined; update `DEPENDENCIES.md`.
+- During the controlled publication transition, enable GitHub Private Vulnerability Reporting when GitHub makes the repository-level feature available, then verify its reporter-facing availability before declaring Gates 9 and 12 PASS.
 - Recheck GitHub branch rules, contributor permissions, issue/discussion choices, and private vulnerability reporting immediately before publication.
 - Repeat the current-tree and full-history audit before any visibility change. Do not rewrite history without separate review and authorization.
