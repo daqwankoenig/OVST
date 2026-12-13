@@ -129,3 +129,89 @@ Mandatory gates remain blocked. This report does not authorize or change reposit
 - During the controlled publication transition, enable GitHub Private Vulnerability Reporting when GitHub makes the repository-level feature available, then verify its reporter-facing availability before declaring Gates 9 and 12 PASS.
 - Recheck GitHub branch rules, contributor permissions, issue/discussion choices, and private vulnerability reporting immediately before publication.
 - Repeat the current-tree and full-history audit before any visibility change. Do not rewrite history without separate review and authorization.
+---
+
+# Final Public Transition Record
+
+## Current Status
+
+**PUBLIC SOURCE-REPOSITORY READINESS: PASS**
+
+The pre-publication findings above are retained as historical evidence of the repository state when that review was performed. In particular, the earlier Gate 9 and Gate 12 `BLOCKED` classifications describe the pre-publication state before GitHub Private Vulnerability Reporting could be activated and operationally verified. They are not the current readiness status.
+
+Product & Specification subsequently authorized a controlled publication transition after Development completed a fresh readiness review.
+
+The controlled transition completed successfully.
+
+Current authoritative source-publication state:
+
+- Repository: `daqwankoenig/OVST`
+- Visibility: **PUBLIC**
+- Default branch: `main`
+- GitHub Private Vulnerability Reporting: **enabled**
+- Reporter-facing `Report a vulnerability` interface: **verified available**
+- Public `SECURITY.md`: **verified available**
+- Code of Conduct private reporting address: `help@ovst.on.spiceworks.com`
+- Public Repository Readiness Gates 1–15: **PASS**
+- Blocked Public Repository Readiness gates: **none**
+- Gates pending public activation: **none**
+- Publication rollback: **not required**
+
+## Controlled Publication Evidence
+
+Immediately before publication, Development reconfirmed that the approved repository state had not materially changed:
+
+- `dev/pre-publication-readiness`, `main`, and `origin/main` were synchronized at `8103728634d4fb80638749dfbcd1fa6a3d75cf23`.
+- The working tree was clean.
+- Remote `main` was at the same commit.
+- Required publication files were present on remote `main`.
+- The repository was still private before the authorized transition.
+
+Development then changed `daqwankoenig/OVST` from private to public under explicit Product & Specification authorization.
+
+After the visibility transition:
+
+- GitHub reported repository visibility as `PUBLIC`.
+- The Private Vulnerability Reporting enable operation succeeded.
+- The Private Vulnerability Reporting API subsequently reported `"enabled": true`.
+- An unauthenticated request to the public repository security page returned HTTP 200.
+- The reporter-facing marker `Report a vulnerability` was present.
+- An unauthenticated request for the public `SECURITY.md` returned HTTP 200.
+- Remote `main`, local `main`, `origin/main`, and the validated Development HEAD remained synchronized at `8103728634d4fb80638749dfbcd1fa6a3d75cf23`.
+- The local working tree remained clean through the transition verification.
+
+## Gate 9 Final Status
+
+**PASS**
+
+`SECURITY.md` identifies GitHub Private Vulnerability Reporting as OVST's approved mechanism for sensitive vulnerability disclosure.
+
+Private Vulnerability Reporting is enabled and its reporter-facing availability was verified after the repository became public.
+
+The earlier pre-publication activation blocker is resolved.
+
+## Gate 12 Final Status
+
+**PASS**
+
+Code of Conduct private reporting uses:
+
+`help@ovst.on.spiceworks.com`
+
+Security reporting uses GitHub Private Vulnerability Reporting.
+
+The security mechanism is enabled and its reporter-facing availability was verified.
+
+The earlier pre-publication activation blocker is resolved.
+
+## Final Gate Status
+
+All fifteen Public Repository Readiness gates are **PASS**.
+
+The Public Repository Readiness Gate is **SATISFIED AND CLOSED**.
+
+This record does not authorize or certify a production OVST binary or installer release.
+
+The separately established release-specific readiness and licensing gate remains mandatory before distributing a production binary or installer. That future review must evaluate the actual release payload, including applicable transitive dependencies, native/runtime components, installer/package contents, license and NOTICE obligations, attribution requirements, and other bundled third-party materials.
+
+Source-repository publication must not be treated as satisfaction of that future release gate.
