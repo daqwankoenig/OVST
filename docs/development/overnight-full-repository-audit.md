@@ -119,8 +119,9 @@ A volunteer cannot yet perform the MVP workflow through the production Desktop a
 
 ## 9. Operation-Coordination Reassessment
 
-- Guard/journal check-versus-claim race: **STILL PRESENT - BLOCKING** for concurrent/production operation coordination; no atomic claim implemented.
-- PhotoDelete participation: **STILL PRESENT - BLOCKING** for consistent cross-operation coordination because PhotoDelete does not participate in `JournalGuard`.
+- Guard/journal check-versus-claim race: **STILL PRESENT - CONDITIONAL BLOCKER**. This remains a real technical/data-integrity risk and is blocking if/when a user-exposed workflow depends on concurrent operation coordination that is not safely implemented. No atomic claim is implemented.
+- PhotoDelete participation: **STILL PRESENT - CONDITIONAL BLOCKER**. PhotoDelete does not participate in `JournalGuard`, leaving a real coordination gap; this blocks a user-exposed workflow where the missing guarantee is necessary.
+- These findings do not, solely by existing elsewhere in the system, automatically block the planned initial Create/List/Open Site increment. Development must evaluate coordination safety for each user-exposed slice and solve or constrain risks reachable through that slice. Broader coordination hardening remains tracked technical work.
 - Backup/Restore/Data Location coordination: **STILL PRESENT - NON-BLOCKING TECHNICAL DEBT** until a complete operation-coordination design is adopted.
 - PhotoImport crash window: **RESOLVED** for the audited journal-before-directories case.
 - Cross-process exclusivity: **UNVERIFIED** as application policy; no process mutex or single-instance mechanism exists.
@@ -178,7 +179,7 @@ NONE
 ## 16. Preserved Technical Questions
 
 - Which operation-coordination design should cover all mutating operations before production UI enables concurrent use?
-- Should Desktop expose a single-instance/process guard before process-level data mutation is supported?
+- What multi-instance behavior, if any, should be exposed to users? A proposal to refuse a second instance, warn, provide read-only secondary behavior, or explicitly support multiple instances may require a Product Decision Needed before it is treated as approved. The current absence of verified multi-process coordination is a technical limitation, not an approved single-instance Product rule.
 - Should `main` protection or rulesets be required by the maintainer workflow?
 - Whether to migrate `InspectionStore` mutation surfaces behind Application use cases before the first UI slice.
 
@@ -206,7 +207,7 @@ NONE
 
 **NON-BLOCKING**
 
-- Cross-process coordination; not required to prove the first small sequential workflow if explicitly constrained as single-process MVP behavior.
+- Broader cross-process coordination does not currently block the first small sequential workflow, provided Development does not expose a known unsafe concurrency path. The lack of verified multi-process coordination is a technical limitation, not an approved user-facing single-instance rule.
 - Reporting, photo, and Automated Review remain later vertical slices.
 
 **RECOMMENDED FIRST IMPLEMENTATION STEP**
