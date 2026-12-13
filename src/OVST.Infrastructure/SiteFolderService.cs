@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using OVST.Application;
 
 namespace OVST.Infrastructure;
 
@@ -22,7 +23,7 @@ public sealed record SiteRecord(string Name, string FolderName);
 /// the row and mark the journal Done in one DB transaction. Recover() completes interrupted operations.
 /// Identity is always the Site id; the folder name is just data.
 /// </summary>
-public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<string>? crashHook = null)
+public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<string>? crashHook = null) : ISiteRepository
 {
     private const string Kind = "RenameSiteFolder";
 
@@ -62,21 +63,40 @@ public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<s
         Directory.EnumerateDirectories(Path.Combine(dataRoot, "Sites"))
             .Any(path => string.Equals(Path.GetFileName(path), folder, StringComparison.Ordinal));
 
-    public Guid CreateSite(string name, string address)
+    public Guid CreateSite(string name, string address, string? notes = null)
     {
         name = name.Trim();
         if (name.Length == 0) throw new ArgumentException("Site Name is required.", nameof(name));
+        address = address.Trim();
+        if (address.Length == 0) throw new ArgumentException("Address/Location is required.", nameof(address));
         if (NameInUse(name, null)) throw new SiteNameInUseException();
         var folder = ToFolderName(name);
         var path = FolderPath(folder);
         if (Directory.Exists(path))
             throw new InvalidOperationException("A Site folder with that name already exists.");
         Directory.CreateDirectory(path);
-        var id = Guid.NewGuid();
-        using var c = db.Open();
-        Exec(c, "INSERT INTO sites(id,name,address,folder_name) VALUES($i,$n,$a,$f)",
-            ("$i", id.ToString()), ("$n", name), ("$a", address), ("$f", folder));
-        return id;
+try
+{
+    var id = Guid.NewGuid();
+    using var c = db.Open();
+    Exec(c, "INSERT INTO sites(id,name,address,notes,folder_name) VALUES($i,$n,$a,$o,$f)",
+        ("$i", id.ToString()), ("$n", name), ("$a", address), ("$o", notes), ("$f", folder));
+    return id;
+}
+catch
+{
+    try
+    {
+        if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+            Directory.Delete(path);
+    }
+    catch
+    {
+        // Preserve the original creation failure; never delete a non-empty Site folder.
+    }
+
+    throw;
+}
     }
 
     public SiteRecord GetSite(Guid siteId)
@@ -89,6 +109,35 @@ public sealed class SiteFolderService(OvstDatabase db, string dataRoot, Action<s
         if (!r.Read()) throw new InvalidOperationException("Site not found.");
         return new SiteRecord(r.GetString(0), r.GetString(1));
     }
+
+    SiteDetails ISiteRepository.GetSite(Guid siteId)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT id, name, address, notes FROM sites WHERE id=$i";
+        cmd.Parameters.AddWithValue("$i", siteId.ToString());
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) throw new InvalidOperationException("Site not found.");
+        return ReadSiteDetails(r);
+    }
+
+    public IReadOnlyList<SiteDetails> ListSites()
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT id, name, address, notes FROM sites ORDER BY name COLLATE NOCASE";
+        using var r = cmd.ExecuteReader();
+        var sites = new List<SiteDetails>();
+        while (r.Read()) sites.Add(ReadSiteDetails(r));
+        return sites;
+    }
+
+    private static SiteDetails ReadSiteDetails(SqliteDataReader reader) =>
+        new(
+            Guid.Parse(reader.GetString(0)),
+            reader.GetString(1),
+            reader.GetString(2),
+            reader.IsDBNull(3) ? null : reader.GetString(3));
 
     public void RenameSite(Guid siteId, string newName)
     {
