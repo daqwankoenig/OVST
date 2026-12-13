@@ -14,6 +14,7 @@ internal sealed record DesktopStartupResult(
     DesktopStartupStatus Status,
     string DataRoot,
     ISiteRepository? Sites,
+    IInspectionRepository? Inspections,
     IReadOnlyList<string> Notices,
     string? PendingOldCopy,
     string? PendingPreviousData,
@@ -113,6 +114,7 @@ internal sealed record DesktopStartupResult(
             var pendingPreviousData = restore.PendingPreviousDataDecision();
 
             var sites = new SiteFolderService(db, dataRoot);
+            var inspections = new InspectionFolderService(db, dataRoot);
 
             var status =
                 notices.Count > 0 ||
@@ -125,6 +127,7 @@ internal sealed record DesktopStartupResult(
                 status,
                 dataRoot,
                 sites,
+                inspections,
                 notices,
                 pendingOldCopy,
                 pendingPreviousData,
@@ -153,6 +156,7 @@ internal sealed record DesktopStartupResult(
         return new DesktopStartupResult(
             DesktopStartupStatus.AttentionRequired,
             dataRoot,
+            null,
             null,
             notices,
             null,
