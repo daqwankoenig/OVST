@@ -2,16 +2,23 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using OVST.Application;
+using OVST.Infrastructure;
 
 namespace OVST.Desktop;
 
 internal sealed class MainWindow : Window
 {
     private readonly DesktopStartupResult _startup;
+    private readonly ISiteRepository? _repository;
+    private string? _pendingOldCopy;
+    private string? _pendingPreviousData;
 
     public MainWindow(DesktopStartupResult startup)
     {
         _startup = startup;
+        _repository = startup.Sites;
+        _pendingOldCopy = startup.PendingOldCopy;
+        _pendingPreviousData = startup.PendingPreviousData;
 
         Title = "OVST";
         Width = 1000;
@@ -21,7 +28,7 @@ internal sealed class MainWindow : Window
 
         Content = startup.Status == DesktopStartupStatus.AttentionRequired
             ? BuildAttentionRequired()
-            : BuildSites();
+            : BuildSitesView();
     }
 
     private Control BuildAttentionRequired()
@@ -45,6 +52,12 @@ internal sealed class MainWindow : Window
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
         });
 
+        panel.Children.Add(new TextBlock
+        {
+            Text = "OVST has preserved any available data and files. Normal work is temporarily unavailable.",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        });
+
         foreach (var notice in _startup.Notices)
         {
             panel.Children.Add(new TextBlock
@@ -57,12 +70,10 @@ internal sealed class MainWindow : Window
         return panel;
     }
 
-    private Control BuildSites()
+    private Control BuildSitesView()
     {
-        var repository = _startup.Sites
+        var repository = _repository
             ?? throw new InvalidOperationException("A ready startup must provide Site access.");
-
-        var sites = repository.ListSites();
 
         var panel = new StackPanel
         {
@@ -70,12 +81,32 @@ internal sealed class MainWindow : Window
             Spacing = 16,
         };
 
-        panel.Children.Add(new TextBlock
+        var headingRow = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+            },
+        };
+
+        headingRow.Children.Add(new TextBlock
         {
             Text = "Sites",
             FontSize = 28,
             FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
         });
+
+        var createButton = new Button
+        {
+            Content = "Create Site",
+            Name = "CreateSiteButton",
+        };
+        createButton.Click += (_, _) => Content = BuildCreateSiteView();
+        Grid.SetColumn(createButton, 1);
+        headingRow.Children.Add(createButton);
+        panel.Children.Add(headingRow);
 
         foreach (var notice in _startup.Notices)
         {
@@ -86,6 +117,23 @@ internal sealed class MainWindow : Window
             });
         }
 
+        AddInactiveCopyActions(panel);
+
+        IReadOnlyList<SiteDetails> sites;
+        try
+        {
+            sites = repository.ListSites();
+        }
+        catch
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "The Sites could not be loaded. Please try reopening the application.",
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            });
+            return new ScrollViewer { Content = panel };
+        }
+
         if (sites.Count == 0)
         {
             panel.Children.Add(new TextBlock
@@ -93,16 +141,22 @@ internal sealed class MainWindow : Window
                 Text = "No Sites yet.",
             });
 
-            return panel;
+            return new ScrollViewer { Content = panel };
         }
 
         foreach (SiteDetails site in sites)
         {
-            var sitePanel = new StackPanel
+            var openButton = new Button
             {
-                Spacing = 4,
+                Content = "Open " + site.Name,
+                Padding = new Thickness(12),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Tag = site.Id,
             };
+            openButton.Click += (_, _) => OpenSite((Guid)openButton.Tag!);
 
+            var sitePanel = new StackPanel { Spacing = 4 };
             sitePanel.Children.Add(new TextBlock
             {
                 Text = site.Name,
@@ -115,13 +169,321 @@ internal sealed class MainWindow : Window
                 Text = site.Address,
             });
 
-            panel.Children.Add(new Border
-            {
-                Padding = new Thickness(16),
-                Child = sitePanel,
-            });
+            openButton.Content = sitePanel;
+            panel.Children.Add(openButton);
         }
 
-        return panel;
+        return new ScrollViewer { Content = panel };
+    }
+
+    private void AddInactiveCopyActions(StackPanel panel)
+    {
+        if (_pendingOldCopy is not null)
+        {
+            panel.Children.Add(BuildChoicePanel(
+                "A previous Data Location copy is preserved.",
+                "Keep Old Copy",
+                "Permanently Delete Old Copy",
+                _startup.KeepOldCopy,
+                _startup.DeleteOldCopy,
+                () => _pendingOldCopy = null));
+        }
+
+        if (_pendingPreviousData is not null)
+        {
+            panel.Children.Add(BuildChoicePanel(
+                "Previous restored data is preserved.",
+                "Keep Previous Data",
+                "Permanently Delete Previous Data",
+                _startup.KeepPreviousData,
+                _startup.DeletePreviousData,
+                () => _pendingPreviousData = null));
+        }
+    }
+
+    private Control BuildChoicePanel(
+        string message,
+        string keepText,
+        string deleteText,
+        Action? keepAction,
+        Action? deleteAction,
+        Action clearPending)
+    {
+        var border = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(12),
+        };
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = message,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        });
+        var status = new TextBlock
+        {
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            IsVisible = false,
+        };
+        panel.Children.Add(status);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+        };
+        var keepButton = new Button { Content = keepText };
+        keepButton.Click += (_, _) =>
+        {
+            if (RunChoice(keepAction))
+            {
+                clearPending();
+                Content = BuildSitesView();
+            }
+            else
+            {
+                status.Text = "OVST could not complete that choice. The preserved copy was left unchanged.";
+                status.IsVisible = true;
+            }
+        };
+        buttons.Children.Add(keepButton);
+
+        var deleteButton = new Button { Content = deleteText };
+        deleteButton.Click += (_, _) =>
+        {
+            panel.Children.Remove(buttons);
+            var confirmation = new StackPanel { Spacing = 8 };
+            confirmation.Children.Add(new TextBlock
+            {
+                Text = "This permanently deletes the preserved copy. Continue only if you intend to remove it.",
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            });
+            var confirm = new Button { Content = "Confirm permanent deletion" };
+            confirm.Click += (_, _) =>
+            {
+                if (RunChoice(deleteAction))
+                {
+                    clearPending();
+                    Content = BuildSitesView();
+                }
+                else
+                {
+                    status.Text = "OVST could not complete that deletion. The preserved copy was left unchanged.";
+                    status.IsVisible = true;
+                }
+            };
+            confirmation.Children.Add(confirm);
+            panel.Children.Add(confirmation);
+        };
+        buttons.Children.Add(deleteButton);
+        panel.Children.Add(buttons);
+        border.Child = panel;
+        return border;
+    }
+
+    private static bool RunChoice(Action? action)
+    {
+        if (action is null)
+            return false;
+
+        try
+        {
+            action();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private Control BuildCreateSiteView()
+    {
+        var panel = new StackPanel
+        {
+            Margin = new Thickness(32),
+            Spacing = 12,
+        };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Create Site",
+            FontSize = 28,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+
+        var nameBox = AddLabeledTextBox(panel, "Site Name", "SiteName");
+        var addressBox = AddLabeledTextBox(panel, "Address/Location", "SiteAddress");
+        var notesBox = AddLabeledTextBox(panel, "Site Notes (optional)", "SiteNotes", acceptReturn: true);
+
+        var error = new TextBlock
+        {
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            IsVisible = false,
+        };
+        panel.Children.Add(error);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+        };
+
+        var submit = new Button
+        {
+            Content = "Save Site",
+            Name = "SaveSiteButton",
+        };
+        submit.Click += (_, _) =>
+        {
+            var name = nameBox.Text?.Trim() ?? "";
+            var address = addressBox.Text?.Trim() ?? "";
+            var notes = string.IsNullOrWhiteSpace(notesBox.Text)
+                ? null
+                : notesBox.Text.Trim();
+
+            if (name.Length == 0)
+            {
+                ShowValidation(error, "Site Name is required.");
+                nameBox.Focus();
+                return;
+            }
+            if (address.Length == 0)
+            {
+                ShowValidation(error, "Address/Location is required.");
+                addressBox.Focus();
+                return;
+            }
+
+            try
+            {
+                _repository!.CreateSite(name, address, notes);
+                Content = BuildSitesView();
+            }
+            catch (OVST.Infrastructure.SiteNameInUseException ex)
+            {
+                ShowValidation(error, ex.Message);
+                nameBox.Focus();
+            }
+            catch (ArgumentException ex)
+            {
+                ShowValidation(error, ex.Message);
+            }
+            catch
+            {
+                ShowValidation(error, "The Site could not be created. No Site was added.");
+            }
+        };
+        buttons.Children.Add(submit);
+
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            Name = "CancelCreateSiteButton",
+        };
+        cancel.Click += (_, _) => Content = BuildSitesView();
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+
+        var root = new ScrollViewer { Content = panel };
+        nameBox.Focus();
+        return root;
+    }
+
+    private static TextBox AddLabeledTextBox(
+        StackPanel panel,
+        string label,
+        string name,
+        bool acceptReturn = false)
+    {
+        panel.Children.Add(new TextBlock
+        {
+            Text = label,
+        });
+        var textBox = new TextBox
+        {
+            Name = name,
+            AcceptsReturn = acceptReturn,
+            MinWidth = 360,
+        };
+        panel.Children.Add(textBox);
+        return textBox;
+    }
+
+    private static void ShowValidation(TextBlock error, string message)
+    {
+        error.Text = message;
+        error.IsVisible = true;
+    }
+
+    private void OpenSite(Guid siteId)
+    {
+        try
+        {
+            var site = _repository!.GetSite(siteId);
+            Content = BuildSiteDetailView(site);
+        }
+        catch
+        {
+            Content = BuildSitesView();
+        }
+    }
+
+    private Control BuildSiteDetailView(SiteDetails site)
+    {
+        var panel = new StackPanel
+        {
+            Margin = new Thickness(32),
+            Spacing = 12,
+        };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Site",
+            FontSize = 28,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Site Name",
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+        panel.Children.Add(new TextBlock { Text = site.Name });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Address/Location",
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = site.Address,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Site Notes",
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(site.Notes)
+                ? "No notes provided."
+                : site.Notes,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        });
+
+        var back = new Button
+        {
+            Content = "Back to Sites",
+            Name = "BackToSitesButton",
+        };
+        back.Click += (_, _) => Content = BuildSitesView();
+        panel.Children.Add(back);
+
+        return new ScrollViewer { Content = panel };
     }
 }

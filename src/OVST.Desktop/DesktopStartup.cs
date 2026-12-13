@@ -16,7 +16,11 @@ internal sealed record DesktopStartupResult(
     ISiteRepository? Sites,
     IReadOnlyList<string> Notices,
     string? PendingOldCopy,
-    string? PendingPreviousData);
+    string? PendingPreviousData,
+    Action? KeepOldCopy = null,
+    Action? DeleteOldCopy = null,
+    Action? KeepPreviousData = null,
+    Action? DeletePreviousData = null);
     internal static class DesktopStartup
 {
     public static DesktopStartupResult Run(string appBaseDirectory)
@@ -123,7 +127,11 @@ internal sealed record DesktopStartupResult(
                 sites,
                 notices,
                 pendingOldCopy,
-                pendingPreviousData);
+                pendingPreviousData,
+                pendingOldCopy is null ? null : dataLocation.KeepOldCopy,
+                pendingOldCopy is null ? null : dataLocation.DeleteOldCopy,
+                pendingPreviousData is null ? null : restore.KeepPreviousData,
+                pendingPreviousData is null ? null : restore.DeletePreviousData);
         }
         catch
         {
