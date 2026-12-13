@@ -1,5 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Placeholder library. Becomes the Avalonia app in the photo spike. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\OVST.Application\OVST.Application.csproj" />
     <ProjectReference Include="..\OVST.Infrastructure\OVST.Infrastructure.csproj" />
