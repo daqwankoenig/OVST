@@ -15,10 +15,11 @@ internal sealed class App : AvaloniaApplication
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            desktop.MainWindow = new Window { Title = "OVST" };
-        }
+if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+{
+    var startup = DesktopStartup.Run(AppContext.BaseDirectory);
+    desktop.MainWindow = new MainWindow(startup);
+}
 
         base.OnFrameworkInitializationCompleted();
     }
