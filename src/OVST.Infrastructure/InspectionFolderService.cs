@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using OVST.Application;
 using OVST.Domain;
 
 namespace OVST.Infrastructure;
@@ -11,6 +12,7 @@ namespace OVST.Infrastructure;
 /// the journal in one transaction. Recover() finishes interrupted changes.
 /// </summary>
 public sealed class InspectionFolderService(OvstDatabase db, string dataRoot, Action<string>? crashHook = null)
+    : IInspectionRepository
 {
     private const string Kind = "ChangeInspectionDate";
     private const string DateFormat = "yyyy-MM-dd";
@@ -24,12 +26,95 @@ public sealed class InspectionFolderService(OvstDatabase db, string dataRoot, Ac
     {
         var siteFolder = ReadSiteFolder(siteId);
         if (DateInUse(siteId.ToString(), date, null)) throw new DuplicateInspectionException(); // P1
-        Directory.CreateDirectory(DirPath(siteFolder, date.ToString(DateFormat)));
+        var inspectionPath = DirPath(siteFolder, date.ToString(DateFormat));
+        if (Directory.Exists(inspectionPath))
+            throw new InvalidOperationException("A folder for that Inspection date already exists.");
+        Directory.CreateDirectory(inspectionPath);
         var id = Guid.NewGuid();
+        try
+        {
+            using var c = db.Open();
+            Exec(c, null, "INSERT INTO inspections(id,site_id,inspection_date) VALUES($i,$s,$d)",
+                ("$i", id.ToString()), ("$s", siteId.ToString()), ("$d", date.ToString(DateFormat)));
+            return id;
+        }
+        catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == 2067)
+        {
+            DeleteEmptyInspectionFolder(inspectionPath);
+            throw new DuplicateInspectionException();
+        }
+        catch
+        {
+            DeleteEmptyInspectionFolder(inspectionPath);
+            throw;
+        }
+    }
+
+    public IReadOnlyList<InspectionDetails> ListInspectionsForSite(Guid siteId)
+    {
         using var c = db.Open();
-        Exec(c, null, "INSERT INTO inspections(id,site_id,inspection_date) VALUES($i,$s,$d)",
-            ("$i", id.ToString()), ("$s", siteId.ToString()), ("$d", date.ToString(DateFormat)));
-        return id;
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, site_id, inspection_date, status
+            FROM inspections
+            WHERE site_id=$s
+            ORDER BY inspection_date DESC
+            """;
+        cmd.Parameters.AddWithValue("$s", siteId.ToString());
+        using var r = cmd.ExecuteReader();
+        var inspections = new List<InspectionDetails>();
+        while (r.Read()) inspections.Add(ReadInspectionDetails(r));
+        return inspections;
+    }
+
+    public InspectionDetails GetInspection(Guid inspectionId)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, site_id, inspection_date, status
+            FROM inspections
+            WHERE id=$i
+            """;
+        cmd.Parameters.AddWithValue("$i", inspectionId.ToString());
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) throw new InvalidOperationException("Inspection not found.");
+        return ReadInspectionDetails(r);
+    }
+
+    public InspectionDetails? FindInspection(Guid siteId, DateOnly date)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, site_id, inspection_date, status
+            FROM inspections
+            WHERE site_id=$s AND inspection_date=$d
+            """;
+        cmd.Parameters.AddWithValue("$s", siteId.ToString());
+        cmd.Parameters.AddWithValue("$d", date.ToString(DateFormat));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? ReadInspectionDetails(r) : null;
+    }
+
+    private static InspectionDetails ReadInspectionDetails(SqliteDataReader r) =>
+        new(
+            Guid.Parse(r.GetString(0)),
+            Guid.Parse(r.GetString(1)),
+            DateOnly.ParseExact(r.GetString(2), "yyyy-MM-dd"),
+            Enum.Parse<InspectionStatus>(r.GetString(3)));
+
+    private static void DeleteEmptyInspectionFolder(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+                Directory.Delete(path);
+        }
+        catch
+        {
+            // Preserve the original persistence failure; never delete a non-empty folder.
+        }
     }
 
     public DateOnly GetDate(Guid inspectionId) => ReadInspection(inspectionId).Date;

@@ -10,6 +10,7 @@ internal sealed class MainWindow : Window
 {
     private readonly DesktopStartupResult _startup;
     private readonly ISiteRepository? _repository;
+    private readonly IInspectionRepository? _inspections;
     private string? _pendingOldCopy;
     private string? _pendingPreviousData;
 
@@ -17,6 +18,7 @@ internal sealed class MainWindow : Window
     {
         _startup = startup;
         _repository = startup.Sites;
+        _inspections = startup.Inspections;
         _pendingOldCopy = startup.PendingOldCopy;
         _pendingPreviousData = startup.PendingPreviousData;
 
@@ -28,7 +30,7 @@ internal sealed class MainWindow : Window
 
         Content = startup.Status == DesktopStartupStatus.AttentionRequired
             ? BuildAttentionRequired()
-            : BuildSitesView();
+            : BuildHomeView();
     }
 
     private Control BuildAttentionRequired()
@@ -98,14 +100,22 @@ internal sealed class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         });
 
+        var homeButton = new Button
+        {
+            Content = "Back to Home",
+            Name = "BackToHomeButton",
+        };
+        homeButton.Click += (_, _) => Content = BuildHomeView();
+        Grid.SetColumn(homeButton, 1);
+        headingRow.Children.Add(homeButton);
+
         var createButton = new Button
         {
             Content = "Create Site",
             Name = "CreateSiteButton",
         };
         createButton.Click += (_, _) => Content = BuildCreateSiteView();
-        Grid.SetColumn(createButton, 1);
-        headingRow.Children.Add(createButton);
+        panel.Children.Add(createButton);
         panel.Children.Add(headingRow);
 
         foreach (var notice in _startup.Notices)
@@ -476,6 +486,55 @@ internal sealed class MainWindow : Window
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
         });
 
+        var createInspection = new Button
+        {
+            Content = "Create Inspection",
+            Name = "CreateInspectionButton",
+        };
+        createInspection.Click += (_, _) => Content = BuildCreateInspectionView(site);
+        panel.Children.Add(createInspection);
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Inspection History",
+            FontSize = 20,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+
+        try
+        {
+            var inspections = _inspections!.ListInspectionsForSite(site.Id);
+            if (inspections.Count == 0)
+            {
+                panel.Children.Add(new TextBlock { Text = "No Inspections yet." });
+            }
+            else
+            {
+                foreach (var inspection in inspections)
+                {
+                    var openButton = new Button
+                    {
+                        Content = BuildInspectionHistoryItem(inspection),
+                        Name = "OpenInspectionButton",
+                        Padding = new Thickness(12),
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                        Tag = inspection.Id,
+                    };
+                    openButton.Click += (_, _) => OpenInspection((Guid)openButton.Tag!);
+                    panel.Children.Add(openButton);
+                }
+            }
+        }
+        catch
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "The Inspection history could not be loaded.",
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            });
+        }
+
         var back = new Button
         {
             Content = "Back to Sites",
@@ -486,4 +545,259 @@ internal sealed class MainWindow : Window
 
         return new ScrollViewer { Content = panel };
     }
+
+    private Control BuildHomeView()
+    {
+        var panel = new StackPanel
+        {
+            Margin = new Thickness(32),
+            Spacing = 16,
+        };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "OVST Home",
+            FontSize = 28,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+
+        var sitesButton = new Button
+        {
+            Content = "Sites",
+            Name = "SitesNavigationButton",
+            MinWidth = 180,
+        };
+        sitesButton.Click += (_, _) => Content = BuildSitesView();
+        panel.Children.Add(sitesButton);
+
+        return new ScrollViewer { Content = panel };
+    }
+
+    private static Control BuildInspectionHistoryItem(InspectionDetails inspection)
+    {
+        var item = new StackPanel { Spacing = 4 };
+        item.Children.Add(new TextBlock
+        {
+            Text = inspection.Date.ToString("MMMM d, yyyy"),
+            FontSize = 16,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+        item.Children.Add(new TextBlock
+        {
+            Text = InspectionStatusText(inspection.Status),
+        });
+        return item;
+    }
+
+    private Control BuildCreateInspectionView(SiteDetails site)
+    {
+        var panel = new StackPanel
+        {
+            Margin = new Thickness(32),
+            Spacing = 12,
+        };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Create Inspection",
+            FontSize = 28,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = site.Name,
+            FontSize = 18,
+        });
+
+        panel.Children.Add(new TextBlock { Text = "Inspection Date" });
+        var dateBox = new TextBox
+        {
+            Name = "InspectionDate",
+            Text = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd"),
+            MinWidth = 360,
+        };
+        panel.Children.Add(dateBox);
+
+        var error = new TextBlock
+        {
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            IsVisible = false,
+        };
+        panel.Children.Add(error);
+
+        InspectionDetails? existing = null;
+        var openExisting = new Button
+        {
+            Content = "Open Existing Inspection",
+            Name = "OpenExistingInspectionButton",
+            IsVisible = false,
+        };
+        openExisting.Click += (_, _) =>
+        {
+            if (existing is not null)
+                OpenInspection(existing.Id);
+        };
+        panel.Children.Add(openExisting);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+        };
+
+        var create = new Button
+        {
+            Content = "Create Inspection",
+            Name = "SaveInspectionButton",
+        };
+        create.Click += (_, _) =>
+        {
+            existing = null;
+            openExisting.IsVisible = false;
+
+            if (!DateOnly.TryParseExact(
+                dateBox.Text?.Trim(),
+                "yyyy-MM-dd",
+                null,
+                System.Globalization.DateTimeStyles.None,
+                out var date))
+            {
+                ShowValidation(error, "Enter a valid Inspection Date in YYYY-MM-DD format.");
+                dateBox.Focus();
+                return;
+            }
+
+            try
+            {
+                var inspectionId = _inspections!.CreateInspection(site.Id, date);
+                OpenInspection(inspectionId);
+            }
+            catch (OVST.Infrastructure.DuplicateInspectionException)
+            {
+                existing = _inspections!.FindInspection(site.Id, date);
+                ShowValidation(
+                    error,
+                    "An Inspection already exists for " + site.Name + " on " +
+                    date.ToString("MMMM d, yyyy") + ".");
+                openExisting.IsVisible = existing is not null;
+                dateBox.Focus();
+            }
+            catch (ArgumentException ex)
+            {
+                ShowValidation(error, ex.Message);
+                dateBox.Focus();
+            }
+            catch
+            {
+                ShowValidation(error, "The Inspection could not be created. No Inspection was added.");
+                dateBox.Focus();
+            }
+        };
+        buttons.Children.Add(create);
+
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            Name = "CancelCreateInspectionButton",
+        };
+        cancel.Click += (_, _) => Content = BuildSiteDetailView(site);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+
+        var root = new ScrollViewer { Content = panel };
+        dateBox.Focus();
+        return root;
+    }
+
+    private void OpenInspection(Guid inspectionId)
+    {
+        try
+        {
+            var inspection = _inspections!.GetInspection(inspectionId);
+            var site = _repository!.GetSite(inspection.SiteId);
+            Content = BuildInspectionView(site, inspection);
+        }
+        catch
+        {
+            if (_repository is not null)
+            {
+                try
+                {
+                    var firstSite = _repository.ListSites().FirstOrDefault();
+                    if (firstSite is not null)
+                    {
+                        Content = BuildSiteDetailView(firstSite);
+                        return;
+                    }
+                }
+                catch
+                {
+                }
+            }
+            Content = BuildHomeView();
+        }
+    }
+
+    private Control BuildInspectionView(SiteDetails site, InspectionDetails inspection)
+    {
+        var panel = new StackPanel
+        {
+            Margin = new Thickness(32),
+            Spacing = 12,
+        };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Inspection",
+            FontSize = 28,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Site Name",
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+        panel.Children.Add(new TextBlock { Text = site.Name });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Inspection Date",
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = inspection.Date.ToString("MMMM d, yyyy"),
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Status",
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = InspectionStatusText(inspection.Status),
+        });
+
+        var back = new Button
+        {
+            Content = "Back to Site",
+            Name = "BackToSiteButton",
+        };
+        back.Click += (_, _) => Content = BuildSiteDetailView(site);
+        panel.Children.Add(back);
+
+        return new ScrollViewer { Content = panel };
+    }
+
+    private static string InspectionStatusText(OVST.Domain.InspectionStatus status) =>
+        status switch
+        {
+            OVST.Domain.InspectionStatus.InProgress => "In Progress",
+            OVST.Domain.InspectionStatus.Completed => "Completed",
+            OVST.Domain.InspectionStatus.Closed => "Closed",
+            _ => status.ToString(),
+        };
 }
